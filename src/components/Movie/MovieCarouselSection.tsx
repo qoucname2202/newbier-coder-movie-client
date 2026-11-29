@@ -205,7 +205,7 @@ const MovieCarouselSection: React.FC<MovieCarouselSectionProps> = ({
           }
           .movie-scroll-track {
             gap: 10px;
-            padding: 4px 6px 12px 6px;
+            padding: 8px 6px 14px 6px;
           }
           .rail-wrapper {
             margin: 0 -4px;

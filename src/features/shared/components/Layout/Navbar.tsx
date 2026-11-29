@@ -13,6 +13,7 @@ import {
   FaUserPlus,
   FaTimesCircle,
   FaChevronDown,
+  FaChevronRight,
   FaCog
 } from 'react-icons/fa';
 import { useRouter } from 'next/router';
@@ -918,13 +919,17 @@ const Navbar: React.FC = () => {
 
         {/* DESKTOP & MOBILE DRAWER NAVIGATION */}
         <div className={`collapse navbar-collapse ${isMenuOpen ? 'show' : ''}`} id="navbarNav">
-          <div className="d-lg-none position-absolute top-0 end-0 p-3">
+          {/* Mobile Drawer Header */}
+          <div className="d-lg-none mobile-drawer-header">
+            <div className="d-flex align-items-center gap-2">
+              <img src="/img/phimlogo-removebg-preview.png" alt="Logo" className="drawer-logo" />
+            </div>
             <button
-              className="btn btn-link text-white p-0 border-0"
+              className="mobile-drawer-close-btn"
               onClick={closeMenu}
               aria-label="Đóng menu"
             >
-              <FaTimes style={{ fontSize: '22px' }} />
+              <FaTimes />
             </button>
           </div>
 
@@ -984,10 +989,6 @@ const Navbar: React.FC = () => {
                   : isCountries
                   ? 'countries-grid'
                   : 'years-grid';
-                // Active navigation item rendered below
-
-
-
 
                 return (
                   <li
@@ -1003,8 +1004,10 @@ const Navbar: React.FC = () => {
                       onClick={() => handleDropdownClick(navItem.dropdownType as 'genres' | 'countries' | 'years')}
                       aria-expanded={isOpen}
                     >
-                      <span>{navItem.label}</span>
-                      <FaChevronDown className={`chevron-icon ms-1 ${isOpen ? 'rotate-180' : ''}`} />
+                      <span className="nav-item-title">{navItem.label}</span>
+                      <span className="nav-dropdown-arrow-box">
+                        <FaChevronDown className={`chevron-icon ${isOpen ? 'rotate-180' : ''}`} />
+                      </span>
                     </button>
 
                     {isOpen && (
@@ -1063,48 +1066,57 @@ const Navbar: React.FC = () => {
                     className={`nav-link ${active ? 'active' : ''}`}
                     onClick={closeMenu}
                   >
-                    {navItem.label}
+                    <span className="nav-item-title">{navItem.label}</span>
                   </Link>
                 </li>
               );
             })}
 
             {/* MOBILE ONLY USER DASHBOARD LINKS */}
-            <li className="nav-item d-lg-none border-top border-secondary pt-3 mt-3">
-              <Link href="/user/history" className="nav-link text-light py-2" onClick={closeMenu}>
-                <FaHistory className="me-2 text-info" /> Lịch sử phim đã xem
+            <li className="nav-item-user-section d-lg-none">
+              <div className="mobile-section-divider" />
+              <div className="mobile-section-title">Tiện ích tài khoản</div>
+
+              <Link href="/user/history" className="mobile-user-nav-link" onClick={closeMenu}>
+                <span className="mobile-nav-icon icon-history"><FaHistory /></span>
+                <span className="mobile-nav-label">Lịch sử phim đã xem</span>
               </Link>
-              <Link href="/user/favorites" className="nav-link text-light py-2" onClick={closeMenu}>
-                <FaHeart className="me-2 text-danger" /> Phim yêu thích
+              <Link href="/user/favorites" className="mobile-user-nav-link" onClick={closeMenu}>
+                <span className="mobile-nav-icon icon-favorites"><FaHeart /></span>
+                <span className="mobile-nav-label">Phim yêu thích</span>
               </Link>
               {isAuthenticated ? (
                 <>
                   {isAdminUser(user) && (
                     <Link
                       href="/admin"
-                      className="nav-link admin-mobile-item py-2"
+                      className="mobile-user-nav-link admin-nav-link"
                       onClick={closeMenu}
                     >
-                      <FaCog className="me-2" /> Trang quản lý
-                      <span className="admin-badge ms-2">ADMIN</span>
+                      <span className="mobile-nav-icon icon-admin"><FaCog /></span>
+                      <span className="mobile-nav-label">Trang quản lý</span>
+                      <span className="admin-badge ms-auto">ADMIN</span>
                     </Link>
                   )}
-                  <Link href="/profile" className="nav-link text-light py-2" onClick={closeMenu}>
-                    <FaUserCircle className="me-2 text-primary" /> Hồ sơ của tôi
+                  <Link href="/profile" className="mobile-user-nav-link" onClick={closeMenu}>
+                    <span className="mobile-nav-icon icon-profile"><FaUserCircle /></span>
+                    <span className="mobile-nav-label">Hồ sơ của tôi</span>
                   </Link>
                   <button
                     onClick={() => {
                       closeMenu();
                       handleLogout();
                     }}
-                    className="nav-link text-danger py-2 bg-transparent border-0 w-100 text-start"
+                    className="mobile-user-nav-link logout-nav-link"
                   >
-                    <FaSignOutAlt className="me-2" /> Đăng xuất
+                    <span className="mobile-nav-icon icon-logout"><FaSignOutAlt /></span>
+                    <span className="mobile-nav-label">Đăng xuất</span>
                   </button>
                 </>
               ) : (
-                <Link href="/auth/login" className="nav-link text-white py-2" onClick={closeMenu}>
-                  <FaUserCircle className="me-2 text-danger" /> Đăng nhập / Đăng ký
+                <Link href="/auth/login" className="mobile-user-nav-link login-nav-link" onClick={closeMenu}>
+                  <span className="mobile-nav-icon icon-login"><FaUserCircle /></span>
+                  <span className="mobile-nav-label">Đăng nhập / Đăng ký</span>
                 </Link>
               )}
             </li>
@@ -1163,97 +1175,181 @@ const Navbar: React.FC = () => {
 
       {/* USER PROFILE DROPDOWN MENU */}
       {showUserMenu && (
-        <div id="userMenu" className="user-menu animate-fade-in">
+        <div id="userMenu" className="user-menu animate-fade-in" role="menu" aria-label="Menu người dùng">
           {isAuthenticated ? (
             <>
-              <div className="user-info">
-                <UserAvatarDisplay user={user} size={38} className="me-2" />
-                <div className="user-details">
-                  <p className="user-name">{user?.fullname || user?.name || 'Thành viên'}</p>
-                  <p className="user-email">{user?.email || 'Người dùng'}</p>
+              {/* Profile Card Header */}
+              <div className="user-menu-header">
+                <div className="user-avatar-ring">
+                  <UserAvatarDisplay user={user} size={42} className="user-menu-avatar-img" />
+                </div>
+                <div className="user-menu-meta">
+                  <p className="user-menu-name" title={user?.fullname || user?.name || 'Thành viên'}>
+                    {user?.fullname || user?.name || 'Thành viên'}
+                  </p>
+                  <div className="user-menu-sub">
+                    {isAdminUser(user) ? (
+                      <span className="user-role-pill role-admin">Quản trị viên</span>
+                    ) : (
+                      <span className="user-role-pill role-vip">Thành viên VIP</span>
+                    )}
+                    <span className="user-menu-email" title={user?.email || ''}>
+                      {user?.email || (user?.username as string) || ''}
+                    </span>
+                  </div>
                 </div>
               </div>
-              <hr className="dropdown-divider my-2" />
-              {/* Admin: Trang quản lý */}
+
+              <div className="user-menu-divider" />
+
+              {/* Admin Panel Quick Link */}
               {isAdminUser(user) && (
-                <>
-                  <Link
-                    href="/admin"
-                    className="dropdown-item admin-item"
-                    onClick={() => setShowUserMenu(false)}
-                  >
-                    <FaCog className="me-2" /> Trang quản lý
-                    <span className="admin-badge">ADMIN</span>
-                  </Link>
-                  <hr className="dropdown-divider my-2" />
-                </>
+                <Link
+                  href="/admin"
+                  className="user-menu-item item-admin"
+                  onClick={() => setShowUserMenu(false)}
+                  role="menuitem"
+                >
+                  <span className="item-icon-box box-admin">
+                    <FaCog />
+                  </span>
+                  <span className="item-title">Trang quản lý</span>
+                  <span className="admin-badge ms-auto">ADMIN</span>
+                </Link>
               )}
+
+              {/* Navigation Items */}
               <button
-                className="dropdown-item"
+                type="button"
+                className="user-menu-item"
                 onClick={() => {
                   setShowUserMenu(false);
                   router.push('/user/history');
                 }}
+                role="menuitem"
               >
-                <FaHistory className="me-2 text-info" /> Lịch sử phim đã xem
+                <span className="item-icon-box box-history">
+                  <FaHistory />
+                </span>
+                <span className="item-title">Lịch sử phim đã xem</span>
+                <FaChevronRight className="item-chevron ms-auto" />
               </button>
+
               <button
-                className="dropdown-item"
+                type="button"
+                className="user-menu-item"
                 onClick={() => {
                   setShowUserMenu(false);
                   router.push('/user/favorites');
                 }}
+                role="menuitem"
               >
-                <FaHeart className="me-2 text-danger" /> Phim yêu thích
+                <span className="item-icon-box box-favorites">
+                  <FaHeart />
+                </span>
+                <span className="item-title">Phim yêu thích</span>
+                <FaChevronRight className="item-chevron ms-auto" />
               </button>
+
               <button
-                className="dropdown-item"
+                type="button"
+                className="user-menu-item"
                 onClick={() => {
                   setShowUserMenu(false);
                   router.push('/profile');
                 }}
+                role="menuitem"
               >
-                <FaUserCircle className="me-2 text-primary" /> Hồ sơ của tôi
+                <span className="item-icon-box box-profile">
+                  <FaUserCircle />
+                </span>
+                <span className="item-title">Hồ sơ của tôi</span>
+                <FaChevronRight className="item-chevron ms-auto" />
               </button>
-              <hr className="dropdown-divider my-2" />
-              <button className="dropdown-item text-danger" onClick={handleLogout}>
-                <FaSignOutAlt className="me-2" /> Đăng xuất
+
+              <div className="user-menu-divider" />
+
+              {/* Logout Button */}
+              <button
+                type="button"
+                className="user-menu-item item-logout"
+                onClick={handleLogout}
+                role="menuitem"
+              >
+                <span className="item-icon-box box-logout">
+                  <FaSignOutAlt />
+                </span>
+                <span className="item-title">Đăng xuất</span>
+                <FaChevronRight className="item-chevron ms-auto" />
               </button>
             </>
           ) : (
             <>
-              <div className="user-info">
-                <UserAvatarDisplay user={null} size={36} className="me-2" />
-                <div className="user-details">
-                  <p className="user-name">Khách xem phim</p>
-                  <p className="user-email">Lịch sử & Phim đã lưu</p>
+              {/* Guest Header */}
+              <div className="user-menu-header">
+                <div className="user-avatar-ring">
+                  <UserAvatarDisplay user={null} size={40} className="user-menu-avatar-img" />
+                </div>
+                <div className="user-menu-meta">
+                  <p className="user-menu-name">Khách xem phim</p>
+                  <p className="user-menu-email">Đăng nhập để lưu phim & đồng bộ</p>
                 </div>
               </div>
-              <hr className="dropdown-divider my-2" />
+
+              <div className="user-menu-divider" />
+
               <button
-                className="dropdown-item"
+                type="button"
+                className="user-menu-item"
                 onClick={() => {
                   setShowUserMenu(false);
                   router.push('/user/history');
                 }}
+                role="menuitem"
               >
-                <FaHistory className="me-2 text-info" /> Lịch sử phim đã xem
+                <span className="item-icon-box box-history">
+                  <FaHistory />
+                </span>
+                <span className="item-title">Lịch sử phim đã xem</span>
+                <FaChevronRight className="item-chevron ms-auto" />
               </button>
+
               <button
-                className="dropdown-item"
+                type="button"
+                className="user-menu-item"
                 onClick={() => {
                   setShowUserMenu(false);
                   router.push('/user/favorites');
                 }}
+                role="menuitem"
               >
-                <FaHeart className="me-2 text-danger" /> Phim yêu thích
+                <span className="item-icon-box box-favorites">
+                  <FaHeart />
+                </span>
+                <span className="item-title">Phim yêu thích</span>
+                <FaChevronRight className="item-chevron ms-auto" />
               </button>
-              <hr className="dropdown-divider my-2" />
-              <Link href="/auth/login" className="dropdown-item text-primary" onClick={() => setShowUserMenu(false)}>
-                <FaUserCircle className="me-2" /> Đăng nhập
+
+              <div className="user-menu-divider" />
+
+              <Link
+                href="/auth/login"
+                className="user-menu-btn-primary"
+                onClick={() => setShowUserMenu(false)}
+                role="menuitem"
+              >
+                <FaUserCircle className="me-2" />
+                <span>Đăng nhập</span>
               </Link>
-              <Link href="/auth/signup" className="dropdown-item text-secondary" onClick={() => setShowUserMenu(false)}>
-                <FaUserPlus className="me-2" /> Đăng ký tài khoản
+
+              <Link
+                href="/auth/signup"
+                className="user-menu-btn-secondary"
+                onClick={() => setShowUserMenu(false)}
+                role="menuitem"
+              >
+                <FaUserPlus className="me-2" />
+                <span>Đăng ký tài khoản</span>
               </Link>
             </>
           )}
@@ -1866,85 +1962,251 @@ const Navbar: React.FC = () => {
           border: 1.5px solid #0d1118;
         }
 
+        /* ==========================================================================
+           USER PROFILE DROPDOWN MENU (Cinema Glassmorphic Redesign)
+           ========================================================================== */
         .user-menu {
           position: absolute;
           top: 66px;
           right: 24px;
-          width: 250px;
-          background: rgba(13, 17, 24, 0.96);
-          backdrop-filter: blur(20px);
-          -webkit-backdrop-filter: blur(20px);
-          border-radius: 14px;
-          box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+          width: 275px;
+          background: rgba(10, 14, 22, 0.96);
+          backdrop-filter: blur(28px);
+          -webkit-backdrop-filter: blur(28px);
+          border-radius: 16px;
+          box-shadow: 0 20px 48px -6px rgba(0, 0, 0, 0.85),
+                      0 0 0 1px rgba(255, 255, 255, 0.12),
+                      inset 0 1px 1px rgba(255, 255, 255, 0.15);
           z-index: 1050;
-          padding: 12px;
-          border: 1px solid rgba(255, 255, 255, 0.1);
+          padding: 10px;
+          transform-origin: top right;
+          border: none;
         }
 
-        .user-info {
+        .user-menu-header {
           display: flex;
           align-items: center;
-          padding: 4px;
+          gap: 12px;
+          padding: 10px 10px;
+          background: linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 12px;
+          margin-bottom: 6px;
         }
 
-        .user-name {
+        .user-avatar-ring {
+          position: relative;
+          flex-shrink: 0;
+          border-radius: 50%;
+          padding: 2px;
+          background: linear-gradient(135deg, #e50914 0%, #f59e0b 100%);
+          box-shadow: 0 0 12px rgba(229, 9, 20, 0.35);
+        }
+
+        .user-menu-avatar-img {
+          display: block;
+        }
+
+        .user-menu-meta {
+          min-width: 0;
+          flex: 1 1 auto;
+        }
+
+        .user-menu-name {
           margin: 0;
-          font-size: 13.5px;
-          font-weight: 600;
+          font-size: 14px;
+          font-weight: 700;
           color: #ffffff;
+          line-height: 1.3;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
-        .user-email {
-          margin: 0;
-          font-size: 11.5px;
-          color: #94a3b8;
-        }
-
-        .dropdown-item {
+        .user-menu-sub {
           display: flex;
           align-items: center;
+          gap: 6px;
+          margin-top: 3px;
+          flex-wrap: wrap;
+        }
+
+        .user-role-pill {
+          font-size: 9px;
+          font-weight: 700;
+          letter-spacing: 0.3px;
+          padding: 1.5px 6px;
+          border-radius: 4px;
+          text-transform: uppercase;
+          line-height: 1.3;
+          white-space: nowrap;
+        }
+
+        .role-admin {
+          background: linear-gradient(90deg, #e50914, #ff4d58);
+          color: #ffffff;
+          box-shadow: 0 2px 6px rgba(229, 9, 20, 0.4);
+        }
+
+        .role-vip {
+          background: linear-gradient(90deg, #10b981, #059669);
+          color: #ffffff;
+          box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35);
+        }
+
+        .user-menu-email {
+          font-size: 11px;
+          color: #94a3b8;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          max-width: 130px;
+        }
+
+        .user-menu-divider {
+          height: 1px;
+          background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+          margin: 6px 0;
+        }
+
+        .user-menu-item {
+          display: flex !important;
+          align-items: center !important;
+          justify-content: flex-start !important;
+          text-align: left !important;
+          width: 100% !important;
           padding: 8px 10px;
-          color: #e2e8f0;
+          border-radius: 8px;
+          color: #cbd5e1;
           font-size: 13px;
           font-weight: 500;
-          border-radius: 6px;
-          transition: background 0.15s ease;
-          background: none;
+          background: transparent;
           border: none;
-          width: 100%;
-          text-align: left;
+          text-decoration: none;
           cursor: pointer;
+          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+          margin: 2px 0;
+          box-sizing: border-box;
         }
 
-        .dropdown-item:hover {
+        .user-menu-item:hover {
           background: rgba(255, 255, 255, 0.08);
           color: #ffffff;
+          transform: translateX(3px);
         }
 
-        .dropdown-item.admin-item {
-          position: relative;
+        .item-icon-box {
+          width: 28px;
+          height: 28px;
+          border-radius: 7px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 13px;
+          margin-right: 10px;
+          flex-shrink: 0;
+          transition: all 0.2s ease;
+        }
+
+        .box-history {
+          background: rgba(6, 182, 212, 0.14);
+          color: #22d3ee;
+        }
+        .box-favorites {
+          background: rgba(239, 68, 68, 0.14);
+          color: #f87171;
+        }
+        .box-profile {
+          background: rgba(99, 102, 241, 0.14);
+          color: #818cf8;
+        }
+        .box-admin {
+          background: rgba(229, 9, 20, 0.2);
+          color: #ff4d58;
+        }
+        .box-logout {
+          background: rgba(239, 68, 68, 0.12);
+          color: #ef4444;
+        }
+
+        .item-title {
+          font-size: 13px;
+          font-weight: 500;
+          line-height: 1.2;
+          white-space: nowrap;
+        }
+
+        .item-chevron {
+          font-size: 10px;
+          color: #64748b;
+          transition: transform 0.2s ease, color 0.2s ease;
+        }
+
+        .user-menu-item:hover .item-chevron {
+          color: #cbd5e1;
+          transform: translateX(2px);
+        }
+
+        .item-admin {
           background: linear-gradient(135deg, rgba(229, 9, 20, 0.12) 0%, rgba(229, 9, 20, 0.04) 100%);
           border: 1px solid rgba(229, 9, 20, 0.25);
           color: #ff6b6b;
           font-weight: 600;
-          padding: 10px 12px;
-          margin: 2px 0;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          transition: all 0.2s ease;
         }
-
-        .dropdown-item.admin-item:hover {
+        .item-admin:hover {
           background: linear-gradient(135deg, rgba(229, 9, 20, 0.25) 0%, rgba(229, 9, 20, 0.1) 100%);
           border-color: rgba(229, 9, 20, 0.5);
           color: #ffffff;
-          transform: translateX(2px);
-          box-shadow: 0 4px 12px rgba(229, 9, 20, 0.25);
         }
 
-        .dropdown-item.admin-item .me-2 {
-          color: #e50914;
+        .item-logout {
+          color: #fca5a5;
+        }
+        .item-logout:hover {
+          background: rgba(239, 68, 68, 0.15) !important;
+          color: #ef4444 !important;
+        }
+
+        .user-menu-btn-primary {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          padding: 8px 12px;
+          margin: 4px 0;
+          background: linear-gradient(135deg, #e50914 0%, #b20710 100%);
+          color: #ffffff !important;
+          font-size: 13px;
+          font-weight: 600;
+          border-radius: 8px;
+          text-decoration: none;
+          box-shadow: 0 4px 12px rgba(229, 9, 20, 0.35);
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .user-menu-btn-primary:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 6px 16px rgba(229, 9, 20, 0.5);
+        }
+
+        .user-menu-btn-secondary {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          padding: 7px 12px;
+          margin: 4px 0;
+          background: rgba(255, 255, 255, 0.08);
+          color: #e2e8f0 !important;
+          font-size: 13px;
+          font-weight: 500;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-radius: 8px;
+          text-decoration: none;
+          transition: background 0.2s ease;
+        }
+        .user-menu-btn-secondary:hover {
+          background: rgba(255, 255, 255, 0.14);
+          color: #ffffff !important;
         }
 
         .admin-badge {
@@ -1960,23 +2222,6 @@ const Navbar: React.FC = () => {
 
         .dropdown-divider {
           border-top: 1px solid rgba(255, 255, 255, 0.08);
-        }
-
-        .admin-mobile-item {
-          color: #ff6b6b !important;
-          font-weight: 600;
-          background: linear-gradient(135deg, rgba(229, 9, 20, 0.12) 0%, rgba(229, 9, 20, 0.04) 100%);
-          border: 1px solid rgba(229, 9, 20, 0.25);
-          border-radius: 6px;
-          margin: 4px 0;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-
-        .admin-mobile-item:hover {
-          color: #ffffff !important;
-          background: linear-gradient(135deg, rgba(229, 9, 20, 0.25) 0%, rgba(229, 9, 20, 0.1) 100%);
         }
 
         @media (min-width: 992px) and (max-width: 1199px) {
@@ -2014,56 +2259,250 @@ const Navbar: React.FC = () => {
           .navbar-collapse {
             position: fixed;
             top: 0;
-            left: -285px;
-            width: 285px;
-            max-width: 85vw;
+            left: -295px;
+            width: 295px;
+            max-width: 86vw;
             height: 100vh;
             height: 100dvh;
             background: rgba(8, 11, 16, 0.98);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            padding: calc(70px + env(safe-area-inset-top, 0px)) 1.25rem calc(2rem + env(safe-area-inset-bottom, 0px));
+            backdrop-filter: blur(28px);
+            -webkit-backdrop-filter: blur(28px);
+            padding: calc(16px + env(safe-area-inset-top, 0px)) 1rem calc(2rem + env(safe-area-inset-bottom, 0px));
             z-index: 1100;
             border-right: 1px solid rgba(255, 255, 255, 0.1);
             transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             overflow-y: auto;
+            box-sizing: border-box;
           }
 
           .navbar-collapse.show {
             left: 0;
-            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+            box-shadow: 0 0 35px rgba(0, 0, 0, 0.85);
+          }
+
+          .mobile-drawer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 4px 14px 4px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+          }
+
+          .drawer-logo {
+            width: 105px;
+            height: auto;
+            max-height: 28px;
+            object-fit: contain;
+          }
+
+          .mobile-drawer-close-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+          }
+
+          .mobile-drawer-close-btn:hover {
+            background: rgba(229, 9, 20, 0.2);
+            border-color: rgba(229, 9, 20, 0.4);
+            color: #ffffff;
+          }
+
+          .navbar-nav {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            gap: 2px;
           }
 
           .nav-item {
-            margin: 4px 0;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-            padding-bottom: 4px;
+            margin: 1px 0;
+            border-bottom: none;
+            padding-bottom: 0;
+            width: 100%;
           }
 
           .nav-link,
           .nav-link-btn {
-            width: 100%;
-            justify-content: space-between;
-            padding: 0.6rem 0.5rem !important;
-            font-size: 15px;
+            width: 100% !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            padding: 9px 12px !important;
+            font-size: 14.5px !important;
+            font-weight: 500;
+            color: #cbd5e1 !important;
+            border-radius: 8px !important;
+            background: transparent !important;
+            transition: all 0.18s ease;
+            text-align: left !important;
+            box-sizing: border-box;
+          }
+
+          .nav-link:hover,
+          .nav-link-btn:hover {
+            background: rgba(255, 255, 255, 0.06) !important;
+            color: #ffffff !important;
+          }
+
+          .nav-link.active,
+          .nav-link-btn.active {
+            background: rgba(229, 9, 20, 0.14) !important;
+            color: #ff4d58 !important;
+            font-weight: 600 !important;
+          }
+
+          .nav-item-title {
+            display: inline-block;
+            text-align: left;
+            flex: 1 1 auto;
+          }
+
+          .nav-dropdown-arrow-box {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            flex-shrink: 0;
+            margin-left: 8px;
+            transition: background 0.2s ease;
+          }
+
+          .nav-link-btn:hover .nav-dropdown-arrow-box {
+            background: rgba(255, 255, 255, 0.1);
           }
 
           .mobile-submenu {
-            padding-left: 12px;
-            margin: 4px 0 8px;
-            border-left: 2px solid rgba(229, 9, 20, 0.4);
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
+            padding: 6px 8px;
+            margin: 4px 0 6px 8px;
+            background: rgba(255, 255, 255, 0.03);
+            border-left: 2px solid #e50914;
+            border-radius: 0 8px 8px 0;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 4px 6px;
           }
 
           .mobile-sublink {
-            font-size: 13.5px;
-            color: #cbd5e1;
+            font-size: 13px;
+            color: #94a3b8;
             text-decoration: none;
-            padding: 4px 0;
+            padding: 5px 8px;
+            border-radius: 6px;
             display: flex;
             align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: all 0.15s ease;
+          }
+
+          .mobile-sublink:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.07);
+          }
+
+          /* Mobile user dashboard section */
+          .nav-item-user-section {
+            width: 100%;
+            margin-top: 10px;
+            list-style: none;
+          }
+
+          .mobile-section-divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+            margin: 8px 0 12px;
+          }
+
+          .mobile-section-title {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            color: #64748b;
+            padding: 0 10px 6px;
+          }
+
+          .mobile-user-nav-link {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: flex-start !important;
+            gap: 10px;
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: #cbd5e1;
+            text-decoration: none;
+            background: transparent;
+            border: none;
+            margin: 2px 0;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            box-sizing: border-box;
+            text-align: left;
+          }
+
+          .mobile-user-nav-link:hover {
+            background: rgba(255, 255, 255, 0.06);
+            color: #ffffff;
+            transform: translateX(2px);
+          }
+
+          .mobile-nav-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 7px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            flex-shrink: 0;
+          }
+
+          .mobile-nav-label {
+            font-size: 13.5px;
+            font-weight: 500;
+            white-space: nowrap;
+          }
+
+          .icon-history { background: rgba(6, 182, 212, 0.14); color: #22d3ee; }
+          .icon-favorites { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+          .icon-profile { background: rgba(99, 102, 241, 0.14); color: #818cf8; }
+          .icon-admin { background: rgba(229, 9, 20, 0.2); color: #ff4d58; }
+          .icon-logout { background: rgba(239, 68, 68, 0.12); color: #ef4444; }
+          .icon-login { background: rgba(229, 9, 20, 0.15); color: #ff4d58; }
+
+          .admin-nav-link {
+            background: linear-gradient(135deg, rgba(229, 9, 20, 0.12) 0%, rgba(229, 9, 20, 0.04) 100%);
+            border: 1px solid rgba(229, 9, 20, 0.25);
+            color: #ff6b6b;
+          }
+          .admin-nav-link:hover {
+            background: linear-gradient(135deg, rgba(229, 9, 20, 0.25) 0%, rgba(229, 9, 20, 0.1) 100%);
+            color: #ffffff;
+          }
+
+          .logout-nav-link {
+            color: #fca5a5;
+          }
+          .logout-nav-link:hover {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
           }
 
           .search-dual-dropdown {
@@ -2083,6 +2522,14 @@ const Navbar: React.FC = () => {
             padding: 0 2px;
             gap: 6px;
           }
+
+          .user-menu {
+            top: calc(56px + env(safe-area-inset-top, 0px));
+            right: 10px;
+            width: min(290px, calc(100vw - 20px));
+            padding: 8px;
+          }
+        }
         }
 
         @media (max-width: 374px) {

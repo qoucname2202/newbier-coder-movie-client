@@ -68,6 +68,7 @@ export const AP = {
   authFacebookLogin: '/auth/facebook-login',
   authForgotPassword: '/auth/forgot-password',
   authResetPassword: '/auth/reset-password',
+  usersMeAvatar: '/users/me/avatar',
   usersMeHistory: '/users/me/history',
   usersMeFavorites: '/users/me/favorites',
   usersHistoryByUser: '/users/{0}/history',

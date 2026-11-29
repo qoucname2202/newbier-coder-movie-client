@@ -905,7 +905,7 @@ const authService = {
     const formData = new FormData();
     formData.append('avatar', file);
 
-    const response = await fetch(apiUrl(`authUploadAvatar`), {
+    const response = await fetch(apiUrl(`usersMeAvatar`), {
       method: 'POST',
       headers: headers,
       body: formData
@@ -917,16 +917,26 @@ const authService = {
 
       if (contentType && contentType.includes('application/json')) {
         const errorData = await response.json();
-        errorMessage = errorData.error || errorData.message || errorMessage;
-
+        errorMessage = errorData.responseStatus?.responseMessage || errorData.error || errorData.message || errorMessage;
       } else {
-        const textData = await response.text();
-
+        await response.text();
       }
       throw new Error(errorMessage);
     }
 
     const data = await response.json();
+
+    if (data.responseStatus && data.responseStatus.responseCode && data.responseStatus.responseCode !== '000000') {
+      throw new Error(data.responseStatus.responseMessage || 'Tải lên avatar thất bại');
+    }
+
+    const newAvatarUrl: string =
+      data.responseData?.avatarUrl ||
+      data.responseData?.asset?.secureUrl ||
+      data.responseData?.asset?.url ||
+      data.avatarUrl ||
+      data.user?.avatar ||
+      '';
 
     const currentUser = (() => {
       try {
@@ -950,7 +960,7 @@ const authService = {
     })();
     const updatedUser: UserPayload = {
       ...currentUser,
-      avatar: data.avatarUrl || data.user?.avatar
+      avatar: newAvatarUrl || currentUser.avatar
     };
 
     // The updated user is written to the session storage, and also to the
@@ -959,8 +969,8 @@ const authService = {
 
     return {
       success: true,
-      message: data.message || 'Cập nhật avatar thành công',
-      avatarUrl: data.avatarUrl || data.user?.avatar || '',
+      message: data.responseStatus?.responseMessage || data.message || 'Cập nhật avatar thành công',
+      avatarUrl: newAvatarUrl,
       user: updatedUser
     };
   },

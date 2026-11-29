@@ -135,13 +135,12 @@ const proxy = async (req: NextApiRequest, res: NextApiResponse): Promise<void> =
 
   const target = `${backendBase}/${suffix}${search}`;
 
-  // The body is buffered so it can be forwarded as-is. `multipart/form-data`
-  // is excluded: it must keep its own boundary header.
+  // The body is buffered so it can be forwarded as-is.
   const contentType = req.headers['content-type'] ?? '';
   const isMultipart = contentType.includes('multipart/form-data');
 
   let body: Buffer | undefined;
-  if (!isMultipart && req.method !== 'GET' && req.method !== 'HEAD') {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     body = Buffer.concat(chunks);
