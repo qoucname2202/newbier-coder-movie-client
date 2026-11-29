@@ -82,6 +82,23 @@
   object-fit: cover;
   background-color: #1e293b;
   display: block;
+  transition: filter 0.25s ease;
+}
+
+.avatarImageUploading {
+  filter: brightness(0.6) blur(1px);
+}
+
+.avatarUploadingOverlay {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  z-index: 2;
 }
 
 .avatarBadgeBtn {
@@ -101,11 +118,18 @@
   font-size: 13px;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
   transition: all 0.2s ease;
+  z-index: 3;
 }
 
-.avatarBadgeBtn:hover {
+.avatarBadgeBtn:hover:not(:disabled) {
   background: #ff2442;
   transform: scale(1.1);
+}
+
+.avatarBadgeBtn:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+  transform: none !important;
 }
 
 .userInfo {

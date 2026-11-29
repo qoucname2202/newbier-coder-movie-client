@@ -3,7 +3,7 @@
  * @description Enterprise-grade, Cinema Glassmorphic User Profile Management Dashboard.
  */
 
-import React, { useState, useEffect, useCallback, useMemo, ChangeEvent, FormEvent } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, ChangeEvent, FormEvent } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -36,7 +36,7 @@ import {
 } from 'react-icons/fa';
 
 import { useAuth } from '@/context/AuthContext';
-import authService, { type ProfileData, type PasswordData, type UserPayload } from '@/API/services/authService';
+import authService, { type ProfileData, type PasswordData } from '@/API/services/authService';
 import favoritesService, { type FavoriteMovie } from '@/API/services/favoritesService';
 import watchlistService, { type WatchlistMovie } from '@/API/services/watchlistService';
 import historyService, { type HistoryItem } from '@/API/services/historyService';
@@ -44,13 +44,6 @@ import styles from '@/styles/Profile.module.css';
 
 /** Available tabs in the Profile Dashboard */
 type ProfileTab = 'overview' | 'favorites' | 'watchlist' | 'history' | 'security';
-
-/** Preset cinema avatar images */
-const PRESET_AVATARS = [
-  '/img/user-avatar.png',
-  '/img/avatar.png',
-  '/img/chantay.jpg'
-] as const;
 
 /** List of available popular movie genres */
 const AVAILABLE_GENRES = [
@@ -76,6 +69,8 @@ const ProfilePage: React.FC = () => {
   const [loadingProfile, setLoadingProfile] = useState<boolean>(true);
   const [savingProfile, setSavingProfile] = useState<boolean>(false);
   const [changingPassword, setChangingPassword] = useState<boolean>(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Form Fields
   const [fullName, setFullName] = useState<string>('');
@@ -261,6 +256,55 @@ const ProfilePage: React.FC = () => {
     }
   };
 
+  /**
+   * Handle Avatar Upload to backend API via multipart/form-data.
+   * Target endpoint: POST /api/v1/users/me/avatar
+   */
+  const handleAvatarFileChange = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate MIME type
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/jpg'];
+    if (!validTypes.includes(file.type)) {
+      toast.warning('Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP, GIF)');
+      return;
+    }
+
+    // Validate maximum file size (5MB)
+    const MAX_SIZE = 5 * 1024 * 1024;
+    if (file.size > MAX_SIZE) {
+      toast.warning('Dung lượng ảnh tối đa là 5MB. Vui lòng chọn ảnh nhỏ hơn');
+      return;
+    }
+
+    try {
+      setUploadingAvatar(true);
+      const res = await authService.uploadAvatar(file);
+      if (res.success && res.avatarUrl) {
+        setAvatarUrl(res.avatarUrl);
+        toast.success('Cập nhật ảnh đại diện thành công!', {
+          position: 'top-right',
+          autoClose: 3000,
+          theme: 'dark'
+        });
+        if (typeof refreshUser === 'function') {
+          await refreshUser();
+        }
+      } else {
+        toast.error(res.message || 'Tải lên ảnh đại diện thất bại');
+      }
+    } catch (err) {
+      const error = err as Error;
+      toast.error(error.message || 'Có lỗi xảy ra khi tải lên ảnh đại diện');
+    } finally {
+      setUploadingAvatar(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
   // Handle Change Password
   const handleChangePassword = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
@@ -386,28 +430,43 @@ const ProfilePage: React.FC = () => {
           <div className={styles.heroTopRow}>
             <div className={styles.identityGroup}>
               <div className={styles.avatarWrapper}>
+                {/* Hidden File Input for Avatar Upload */}
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleAvatarFileChange}
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  style={{ display: 'none' }}
+                  aria-label="Tải lên ảnh đại diện"
+                />
+
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={avatarUrl}
                   alt={fullName || 'Avatar'}
-                  className={styles.avatarImage}
+                  className={`${styles.avatarImage} ${uploadingAvatar ? styles.avatarImageUploading : ''}`}
                   onError={(e) => {
                     const img = e.currentTarget as HTMLImageElement;
                     img.onerror = null;
                     img.src = '/img/user-avatar.png';
                   }}
                 />
+
+                {uploadingAvatar && (
+                  <div className={styles.avatarUploadingOverlay}>
+                    <FaSpinner className={styles.spinner} size={22} />
+                  </div>
+                )}
+
                 <button
                   type="button"
                   className={styles.avatarBadgeBtn}
-                  title="Thay đổi ảnh đại diện"
-                  onClick={() => {
-                    const nextAvatar = PRESET_AVATARS[(PRESET_AVATARS.indexOf(avatarUrl as never) + 1) % PRESET_AVATARS.length] || PRESET_AVATARS[0];
-                    setAvatarUrl(nextAvatar);
-                    toast.info('Đã chuyển đổi ảnh đại diện', { autoClose: 1800 });
-                  }}
+                  title="Tải lên ảnh đại diện mới"
+                  disabled={uploadingAvatar}
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Tải lên ảnh đại diện mới"
                 >
-                  <FaCamera />
+                  {uploadingAvatar ? <FaSpinner className={styles.spinner} /> : <FaCamera />}
                 </button>
               </div>
 
