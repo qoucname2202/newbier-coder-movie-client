@@ -77,10 +77,14 @@ const nextConfig: NextConfig = {
       { source: "/browse/series", destination: "/client/formats/phim-bo" },
       // Browse
       { source: "/browse/:path*", destination: "/client/browse/:path*" },
-      // Country / Genre (dynamic slug)
+      // Country / Genre / Year (dynamic slug)
       { source: "/quoc-gia/:slug", destination: "/client/country/:slug" },
       { source: "/country/:slug", destination: "/client/country/:slug" },
       { source: "/genre/:slug", destination: "/client/genre/:slug" },
+      { source: "/years/:slug/movies", destination: "/client/years/:slug" },
+      { source: "/years/:slug", destination: "/client/years/:slug" },
+      { source: "/nam/:slug/movies", destination: "/client/years/:slug" },
+      { source: "/nam/:slug", destination: "/client/years/:slug" },
       // Movie: detail + nested watch
       { source: "/movie/:path*", destination: "/client/movie/:path*" },
       // Performer & Actor
@@ -121,6 +125,39 @@ const nextConfig: NextConfig = {
     }
 
     return rewrites;
+  },
+  async headers() {
+    const cspDirectives = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self'",
+      "object-src 'none'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:",
+      "style-src 'self' 'unsafe-inline' https:",
+      "img-src 'self' data: blob: https: http:",
+      "font-src 'self' data: https:",
+      "media-src 'self' blob: https: http:",
+      "frame-src 'self' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https:",
+      "connect-src 'self' https: http: ws: wss:",
+    ].join('; ');
+
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: cspDirectives },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-XSS-Protection', value: '1; mode=block' },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=()',
+          },
+        ],
+      },
+    ];
   },
 };
 

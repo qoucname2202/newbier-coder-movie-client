@@ -197,6 +197,35 @@
   color: #f1f5f9;
 }
 
+@media (max-width: 575px) {
+  .filterBar {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .filterControls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filterGroup {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .selectInput {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .movieCountText {
+    width: 100%;
+    text-align: right;
+    font-size: 0.82rem;
+  }
+}
+
 /* -------------------------------------------------------------------------
    RESPONSIVE MOVIE GRID
    - Ultra-small (< 280px): 1 item/line
