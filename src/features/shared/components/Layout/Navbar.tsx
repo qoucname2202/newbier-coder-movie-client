@@ -44,6 +44,7 @@ import { LOCAL_DEFAULT_POSTER } from '@/config/movieFallbackConfig';
 import { TMDB_CONFIG } from '@/config/systemConfig';
 import { apiPath } from '@/config/apiPaths';
 import { useClientYears } from '@/features/client/years/hooks/useClientYears';
+import { CLIENT_YEAR_CONSTANTS } from '@/constants/clientYearConstants';
 import { useClientCountries } from '@/features/client/countries';
 import {
   MAIN_NAV_ITEMS,
@@ -235,10 +236,12 @@ const Navbar: React.FC = () => {
   const [showCountriesDropdown, setShowCountriesDropdown] = useState<boolean>(false);
   const [showYearsDropdown, setShowYearsDropdown] = useState<boolean>(false);
   const [lockedDropdown, setLockedDropdown] = useState<'genres' | 'countries' | 'years' | null>(null);
-  const [mobileGenresOpen, setMobileGenresOpen] = useState<boolean>(false);
-  const [mobileCountriesOpen, setMobileCountriesOpen] = useState<boolean>(false);
-  const [mobileYearsOpen, setMobileYearsOpen] = useState<boolean>(false);
-  const { activeYears } = useClientYears();
+  const {
+    activeYears,
+    isLoading: yearsLoading,
+    error: yearsError,
+    refresh: refreshYears
+  } = useClientYears();
   const { countries: activeCountries } = useClientCountries();
   const dropdownCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -318,7 +321,12 @@ const Navbar: React.FC = () => {
     router.pathname.startsWith('/quoc-gia') ||
     router.asPath.startsWith('/country') ||
     router.asPath.startsWith('/quoc-gia');
-  const isYearActive = (): boolean => Boolean(router.query.year);
+  const isYearActive = (): boolean =>
+    router.pathname.startsWith('/years') ||
+    router.pathname.startsWith('/nam') ||
+    router.asPath.startsWith('/years') ||
+    router.asPath.startsWith('/nam') ||
+    Boolean(router.query.year);
 
   const handleDropdownMouseEnter = (type: 'genres' | 'countries' | 'years'): void => {
     if (dropdownCloseTimeoutRef.current) {
@@ -327,18 +335,9 @@ const Navbar: React.FC = () => {
     setShowGenresDropdown(type === 'genres');
     setShowCountriesDropdown(type === 'countries');
     setShowYearsDropdown(type === 'years');
-  };
 
-  const _unusedOldLeave1 = (type?: string): void => {
-    if (dropdownCloseTimeoutRef.current) {
-      clearTimeout(dropdownCloseTimeoutRef.current);
-    }
-    if (type === 'genres') {
-      setShowGenresDropdown(true);
-      if (lockedDropdown !== 'countries') setShowCountriesDropdown(false);
-    } else if (type === 'countries') {
-      setShowCountriesDropdown(true);
-      if (lockedDropdown !== 'genres') setShowGenresDropdown(false);
+    if (type === 'years' && activeYears.length === 0 && !yearsLoading && yearsError) {
+      void refreshYears(true);
     }
   };
 
@@ -358,20 +357,6 @@ const Navbar: React.FC = () => {
     }, 380);
   };
 
-  const _unusedOldLeave2 = (type?: string): void => {
-    if (lockedDropdown === type) return;
-    if (dropdownCloseTimeoutRef.current) {
-      clearTimeout(dropdownCloseTimeoutRef.current);
-    }
-    dropdownCloseTimeoutRef.current = setTimeout(() => {
-      if (type === 'genres') {
-        setShowGenresDropdown(false);
-      } else if (type === 'countries') {
-        setShowCountriesDropdown(false);
-      }
-    }, 380);
-  };
-
   const handleDropdownClick = (type: 'genres' | 'countries' | 'years'): void => {
     if (dropdownCloseTimeoutRef.current) {
       clearTimeout(dropdownCloseTimeoutRef.current);
@@ -386,25 +371,9 @@ const Navbar: React.FC = () => {
       setShowGenresDropdown(type === 'genres');
       setShowCountriesDropdown(type === 'countries');
       setShowYearsDropdown(type === 'years');
-    }
-  };
 
-  const _unusedOldClick = (type: 'genres' | 'countries' = 'genres'): void => {
-    if (dropdownCloseTimeoutRef.current) {
-      clearTimeout(dropdownCloseTimeoutRef.current);
-    }
-    if (lockedDropdown === type) {
-      setLockedDropdown(null);
-      if (type === 'genres') setShowGenresDropdown(false);
-      if (type === 'countries') setShowCountriesDropdown(false);
-    } else {
-      setLockedDropdown(type);
-      if (type === 'genres') {
-        setShowGenresDropdown(true);
-        setShowCountriesDropdown(false);
-      } else {
-        setShowCountriesDropdown(true);
-        setShowGenresDropdown(false);
+      if (type === 'years' && activeYears.length === 0 && !yearsLoading && yearsError) {
+        void refreshYears(true);
       }
     }
   };
@@ -540,8 +509,10 @@ const Navbar: React.FC = () => {
 
   const closeMenu = (): void => {
     setIsMenuOpen(false);
-    setMobileGenresOpen(false);
-    setMobileCountriesOpen(false);
+    setShowGenresDropdown(false);
+    setShowCountriesDropdown(false);
+    setShowYearsDropdown(false);
+    setLockedDropdown(null);
   };
 
   const toggleUserMenu = (): void => {
@@ -576,6 +547,12 @@ const Navbar: React.FC = () => {
         setLockedDropdown((prev) => (prev === 'countries' ? null : prev));
       }
 
+      // Years dropdown click outside
+      if (yearsDropdownRef.current && !yearsDropdownRef.current.contains(target)) {
+        setShowYearsDropdown(false);
+        setLockedDropdown((prev) => (prev === 'years' ? null : prev));
+      }
+
       // User menu click outside
       if (showUserMenu && userMenu && !userMenu.contains(target) && userAvatar && !userAvatar.contains(target)) {
         setShowUserMenu(false);
@@ -594,6 +571,7 @@ const Navbar: React.FC = () => {
         setShowUserMenu(false);
         setShowGenresDropdown(false);
         setShowCountriesDropdown(false);
+        setShowYearsDropdown(false);
         setLockedDropdown(null);
       }
     };
@@ -964,7 +942,11 @@ const Navbar: React.FC = () => {
                       .map((y) => ({
                         slug: y.slug,
                         name: y.name,
-                        href: `/search?year=${encodeURIComponent(y.name)}`,
+                        href: CLIENT_YEAR_CONSTANTS.ROUTES.buildYearMoviesHref(
+                          y.slug,
+                          CLIENT_YEAR_CONSTANTS.PAGINATION.DEFAULT_PAGE,
+                          CLIENT_YEAR_CONSTANTS.PAGINATION.DEFAULT_LIMIT
+                        ),
                       }))
                   : isCountries
                   ? (activeCountries && activeCountries.length > 0
@@ -1003,50 +985,103 @@ const Navbar: React.FC = () => {
                       className={`nav-link nav-link-btn ${active ? 'active' : ''}`}
                       onClick={() => handleDropdownClick(navItem.dropdownType as 'genres' | 'countries' | 'years')}
                       aria-expanded={isOpen}
+                      aria-haspopup="true"
+                      aria-controls={`nav-dropdown-${navItem.id}`}
                     >
                       <span className="nav-item-title">{navItem.label}</span>
-                      <span className="nav-dropdown-arrow-box">
+                      <span className="nav-dropdown-arrow-box" aria-hidden="true">
                         <FaChevronDown className={`chevron-icon ${isOpen ? 'rotate-180' : ''}`} />
                       </span>
                     </button>
 
                     {isOpen && (
-                      <div className={`custom-dropdown-popover ${popoverClass} animate-fade-in d-none d-lg-block`}>
-                        <div className={gridClass}>
-                          {subItems.map((subItem) => (
-                            <Link
-                              key={subItem.slug}
-                              href={subItem.href}
-                              className="dropdown-grid-link"
-                              onClick={() => {
-                                setShowGenresDropdown(false);
-                                setShowCountriesDropdown(false);
-                                setShowYearsDropdown(false);
-                                setLockedDropdown(null);
-                              }}
+                      <div
+                        id={`nav-dropdown-${navItem.id}`}
+                        className={`custom-dropdown-popover ${popoverClass} animate-fade-in d-none d-lg-block`}
+                        role="region"
+                        aria-label={`Danh sách ${navItem.label}`}
+                      >
+                        {isYears && yearsLoading && subItems.length === 0 ? (
+                          <div className="dropdown-state-box" role="status">
+                            <div className="spinner-border spinner-border-sm text-danger" aria-hidden="true" />
+                            <span>{CLIENT_YEAR_CONSTANTS.UI.MENU_LOADING_TEXT}</span>
+                          </div>
+                        ) : isYears && yearsError && subItems.length === 0 ? (
+                          <div className="dropdown-state-box" role="alert">
+                            <span>{CLIENT_YEAR_CONSTANTS.UI.MENU_ERROR_TEXT}</span>
+                            <button
+                              type="button"
+                              className="dropdown-retry-btn"
+                              onClick={() => void refreshYears(true)}
                             >
-                              <span className="dropdown-grid-label" title={subItem.name}>
-                                {subItem.name}
-                              </span>
-                            </Link>
-                          ))}
-                        </div>
+                              {CLIENT_YEAR_CONSTANTS.UI.MENU_RETRY_TEXT}
+                            </button>
+                          </div>
+                        ) : subItems.length === 0 ? (
+                          <div className="dropdown-state-box">
+                            <span>{CLIENT_YEAR_CONSTANTS.UI.MENU_EMPTY_TEXT}</span>
+                          </div>
+                        ) : (
+                          <div className={gridClass}>
+                            {subItems.map((subItem) => {
+                              const isCurrentYear =
+                                isYears &&
+                                (router.asPath.startsWith(`/years/${subItem.slug}`) ||
+                                  router.asPath.startsWith(`/nam/${subItem.slug}`));
+
+                              return (
+                                <Link
+                                  key={subItem.slug}
+                                  href={subItem.href}
+                                  className={`dropdown-grid-link ${isCurrentYear ? 'dropdown-grid-link-active' : ''}`}
+                                  onClick={() => {
+                                    setShowGenresDropdown(false);
+                                    setShowCountriesDropdown(false);
+                                    setShowYearsDropdown(false);
+                                    setLockedDropdown(null);
+                                  }}
+                                >
+                                  <span className="dropdown-grid-label" title={subItem.name}>
+                                    {subItem.name}
+                                  </span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     )}
 
                     <div className="d-lg-none">
                       {isOpen && (
                         <div className="mobile-submenu">
-                          {subItems.map((subItem) => (
-                            <Link
-                              key={subItem.slug}
-                              href={subItem.href}
-                              className="mobile-sublink"
-                              onClick={closeMenu}
-                            >
-                              <span>{subItem.name}</span>
-                            </Link>
-                          ))}
+                          {isYears && yearsLoading && subItems.length === 0 ? (
+                            <div className="mobile-submenu-state">{CLIENT_YEAR_CONSTANTS.UI.MENU_LOADING_TEXT}</div>
+                          ) : isYears && yearsError && subItems.length === 0 ? (
+                            <div className="mobile-submenu-state">
+                              <span>{CLIENT_YEAR_CONSTANTS.UI.MENU_ERROR_TEXT}</span>
+                              <button
+                                type="button"
+                                className="dropdown-retry-btn"
+                                onClick={() => void refreshYears(true)}
+                              >
+                                {CLIENT_YEAR_CONSTANTS.UI.MENU_RETRY_TEXT}
+                              </button>
+                            </div>
+                          ) : subItems.length === 0 ? (
+                            <div className="mobile-submenu-state">{CLIENT_YEAR_CONSTANTS.UI.MENU_EMPTY_TEXT}</div>
+                          ) : (
+                            subItems.map((subItem) => (
+                              <Link
+                                key={subItem.slug}
+                                href={subItem.href}
+                                className="mobile-sublink"
+                                onClick={closeMenu}
+                              >
+                                <span>{subItem.name}</span>
+                              </Link>
+                            ))
+                          )}
                         </div>
                       )}
                     </div>
@@ -1413,21 +1448,22 @@ const Navbar: React.FC = () => {
           font-weight: 500;
           color: #cbd5e1 !important;
           padding: 0.45rem 0.85rem !important;
-          border-radius: 4px;
+          border-radius: 6px;
           background: transparent !important;
           border: none;
           cursor: pointer;
           display: inline-flex;
           align-items: center;
+          gap: 7px;
           text-decoration: none;
           white-space: nowrap;
-          transition: color 0.18s ease;
+          transition: color 0.18s ease, background 0.18s ease;
         }
 
         .nav-link:hover,
         .nav-link-btn:hover {
           color: #ffffff !important;
-          background: transparent !important;
+          background: rgba(255, 255, 255, 0.05) !important;
         }
 
         .nav-link.active,
@@ -1437,8 +1473,34 @@ const Navbar: React.FC = () => {
           background: transparent !important;
         }
 
+        .nav-dropdown-arrow-box {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 20px;
+          height: 20px;
+          border-radius: 5px;
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          margin-left: 2px;
+          flex-shrink: 0;
+          transition: background 0.18s ease, border-color 0.18s ease, transform 0.2s ease;
+        }
+
+        .nav-link-btn:hover .nav-dropdown-arrow-box {
+          background: rgba(255, 255, 255, 0.12);
+          border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .nav-link-btn.active .nav-dropdown-arrow-box,
+        .nav-link-btn[aria-expanded='true'] .nav-dropdown-arrow-box {
+          background: rgba(229, 9, 20, 0.16);
+          border-color: rgba(229, 9, 20, 0.4);
+        }
+
         .chevron-icon {
-          font-size: 10px;
+          font-size: 9px;
+          display: block;
           color: #94a3b8;
           transition: transform 0.2s ease, color 0.18s ease;
         }
@@ -1494,16 +1556,18 @@ const Navbar: React.FC = () => {
         }
 
         .years-popover {
-          width: 360px;
+          width: 390px;
           max-width: calc(100vw - 32px);
+          max-height: 360px;
+          overflow-y: auto;
           left: 50%;
           transform: translateX(-50%);
         }
 
         .years-grid {
           display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 6px 8px;
+          grid-template-columns: repeat(4, 1fr);
+          gap: 6px;
         }
 
         .countries-popover {
@@ -1519,19 +1583,6 @@ const Navbar: React.FC = () => {
           display: grid;
           grid-template-columns: repeat(3, 1fr);
           gap: 4px 8px;
-        }
-
-        .years-popover {
-          width: 360px;
-          max-width: calc(100vw - 32px);
-          left: 50%;
-          transform: translateX(-50%);
-        }
-
-        .years-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 6px 8px;
         }
 
         .dropdown-grid-link {
@@ -1550,6 +1601,42 @@ const Navbar: React.FC = () => {
         .dropdown-grid-link:hover {
           color: #ffffff;
           background: rgba(255, 255, 255, 0.08);
+        }
+
+        .dropdown-grid-link-active {
+          color: #ffffff;
+          background: rgba(229, 9, 20, 0.2);
+          border: 1px solid rgba(229, 9, 20, 0.45);
+          font-weight: 600;
+        }
+
+        .dropdown-state-box {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-wrap: wrap;
+          gap: 10px;
+          padding: 16px 12px;
+          font-size: 13px;
+          color: #94a3b8;
+          text-align: center;
+        }
+
+        .dropdown-retry-btn {
+          background: rgba(229, 9, 20, 0.18);
+          color: #fca5a5;
+          border: 1px solid rgba(229, 9, 20, 0.45);
+          border-radius: 6px;
+          padding: 4px 10px;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .dropdown-retry-btn:hover {
+          background: #e50914;
+          color: #ffffff;
         }
 
         .dropdown-grid-label {
@@ -2228,7 +2315,12 @@ const Navbar: React.FC = () => {
           .nav-link,
           .nav-link-btn {
             font-size: 12.5px;
-            padding: 0.3rem 0.45rem !important;
+            padding: 0.35rem 0.52rem !important;
+            gap: 5px;
+          }
+          .nav-dropdown-arrow-box {
+            width: 17px;
+            height: 17px;
           }
           .expanded-search-box {
             width: 210px;
@@ -2414,6 +2506,17 @@ const Navbar: React.FC = () => {
             background: rgba(255, 255, 255, 0.07);
           }
 
+          .mobile-submenu-state {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 8px;
+            font-size: 12.5px;
+            color: #94a3b8;
+          }
+
           /* Mobile user dashboard section */
           .nav-item-user-section {
             width: 100%;
@@ -2529,7 +2632,10 @@ const Navbar: React.FC = () => {
             width: min(290px, calc(100vw - 20px));
             padding: 8px;
           }
-        }
+
+          .nav-indicator {
+            display: none;
+          }
         }
 
         @media (max-width: 374px) {
@@ -2669,11 +2775,6 @@ const Navbar: React.FC = () => {
           .mobile-search-trigger-btn:hover {
             background: rgba(255, 255, 255, 0.1);
           }
-
-          .nav-indicator {
-            display: none;
-          }
-        }
 
         .menu-overlay {
           position: fixed;

@@ -50,6 +50,7 @@ export const AP = {
   moviesVisibility: '/movies/{0}/visibility',
   moviesByCountry: '/countries/{0}/movies',
   moviesByFormat: '/formats/{0}/movies',
+  moviesByYear: '/years/{0}/movies',
   categoriesBySlugMovies: '/categories/{0}/movies',
   actorsDetail: '/actors/{0}',
   authLogin: '/auth/login',

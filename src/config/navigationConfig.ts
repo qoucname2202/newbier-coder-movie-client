@@ -123,7 +123,7 @@ export const MAIN_NAV_ITEMS: NavbarNavItem[] = [
     type: 'dropdown',
     dropdownType: 'years',
     items: [],
-    matchPrefix: '/search'
+    matchPrefix: '/years'
   },
   {
     id: 'dien-vien',
