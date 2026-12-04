@@ -176,7 +176,7 @@ export const CinemaAvatarSvg: React.FC<CinemaAvatarSvgProps> = ({ size = 32, cla
 const getAvatarUrl = (user: AuthUser | null | undefined): string | null => {
   if (!user) return null;
 
-  let avatarUrl: string | undefined = user.avatar || user.image;
+  let avatarUrl: string | undefined = (user.avatarUrl as string | undefined) || user.avatar || (user.image as string | undefined);
   if (!avatarUrl || avatarUrl === '/img/avatar.png') return null;
 
   if (avatarUrl.startsWith('/')) {
@@ -206,7 +206,7 @@ const UserAvatarDisplay: React.FC<UserAvatarDisplayProps> = ({ user, size = 34, 
 
   useEffect(() => {
     setImgError(false);
-  }, [user?.avatar, user?.image]);
+  }, [user?.avatarUrl, user?.avatar, user?.image]);
 
   if (avatarUrl && !imgError) {
     return (

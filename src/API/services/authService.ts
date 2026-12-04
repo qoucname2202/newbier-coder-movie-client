@@ -197,7 +197,10 @@ export interface LoginCredentials {
   rememberMe?: boolean;
 }
 
-/** The user payload returned by the backend. */
+/** Sensitive user fields that must never be persisted or exposed in UI state. */
+const SENSITIVE_USER_KEYS = ['passwordHash', 'refreshTokenHash', 'currentSessionId', '__v'] as const;
+
+/** The user payload returned by the backend (aligned with User schema, excluding secrets). */
 export interface UserPayload {
   _id?: string;
   id?: string;
@@ -207,11 +210,51 @@ export interface UserPayload {
   fullname?: string;
   role?: string;
   permissions?: string[];
+  status?: string;
+  blockedReason?: string;
+  blockedAt?: string | null;
+  failedLoginCount?: number;
+  forcedLogoutCount?: number;
+  mustChangePassword?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
   sessionId?: string;
   accountType?: string;
+  avatarUrl?: string;
   avatar?: string;
   [key: string]: unknown;
 }
+
+/**
+ * Strips sensitive server-only hash/session fields and synchronizes
+ * `avatarUrl` and `avatar` across the user payload.
+ *
+ * @param raw - Raw user object returned by backend or storage.
+ * @param fallback - Optional existing user object to preserve missing non-empty avatar URLs.
+ * @returns Sanitized and normalized `UserPayload`.
+ */
+export const sanitizeAndNormalizeUser = (
+  raw: Record<string, unknown> | UserPayload | null | undefined,
+  fallback?: UserPayload | null
+): UserPayload => {
+  const source: Record<string, unknown> = { ...(raw || {}) };
+  for (const secretKey of SENSITIVE_USER_KEYS) {
+    delete source[secretKey];
+  }
+
+  const rawAvatarUrl = typeof source.avatarUrl === 'string' ? source.avatarUrl.trim() : '';
+  const rawAvatar = typeof source.avatar === 'string' ? source.avatar.trim() : '';
+  const fallbackAvatar =
+    (typeof fallback?.avatarUrl === 'string' ? fallback.avatarUrl.trim() : '') ||
+    (typeof fallback?.avatar === 'string' ? fallback.avatar.trim() : '');
+
+  const resolvedAvatar = rawAvatarUrl || rawAvatar || fallbackAvatar || '';
+
+  return {
+    ...(source as UserPayload),
+    ...(resolvedAvatar ? { avatarUrl: resolvedAvatar, avatar: resolvedAvatar } : {})
+  };
+};
 
 /** The token and the user returned after a successful login.
  *
@@ -267,7 +310,8 @@ export interface RegisterResult {
  */
 const persistUser = (user: UserPayload): void => {
   if (typeof window === 'undefined') return;
-  const encoded = obfEncode(JSON.stringify(user));
+  const sanitized = sanitizeAndNormalizeUser(user);
+  const encoded = obfEncode(JSON.stringify(sanitized));
   try {
     window.sessionStorage.setItem(STORAGE_KEYS.user, encoded);
   } catch {
@@ -290,8 +334,10 @@ export interface AuthHeader {
   [key: string]: string | undefined;
 }
 
-/** The profile update information. */
+/** The profile update information aligned with editable User schema fields. */
 export interface ProfileData {
+  username?: string;
+  avatarUrl?: string;
   fullName?: string;
   address?: string;
   phone?: string;
@@ -533,17 +579,18 @@ const authService = {
       /* the storage may be disabled */
     }
 
+    const user = sanitizeAndNormalizeUser(
+      resolveUserFromProfile(
+        data?.user as Record<string, unknown> | null | undefined,
+        rawAccessToken,
+        payload.username
+      )
+    );
     setMemoryAccessToken(rawAccessToken);
     setMemoryRememberMe(rememberMe);
-    setMemoryUser((data?.user as Record<string, unknown>) ?? null);
+    setMemoryUser(user);
     resetSessionRestore();
     setAccessToken(rawAccessToken, true);
-
-    const user = resolveUserFromProfile(
-      data?.user as Record<string, unknown> | null | undefined,
-      rawAccessToken,
-      payload.username
-    );
 
     // The user payload (without any token) is kept, so the UI can show it
     // right away.
@@ -723,7 +770,11 @@ const authService = {
 
       // The fresh token is kept in the MEMORY of the tab.
       setMemoryAccessToken(newAccessToken);
-      if (data?.user) setMemoryUser(data.user);
+      if (data?.user) {
+        const sanitized = sanitizeAndNormalizeUser(data.user, getMemoryUser() as UserPayload | null);
+        setMemoryUser(sanitized);
+        persistUser(sanitized);
+      }
 
       return newAccessToken;
     })();
@@ -814,17 +865,20 @@ const authService = {
   },
 
   updateProfile: async (profileData: ProfileData): Promise<{ success: boolean; message: string; user: UserPayload }> => {
-
     const headers = await authService.getAuthHeader();
 
-    const updateData = {
-      fullname: profileData.fullName,
-      address: profileData.address,
-      phone: profileData.phone,
-      date_of_birth: profileData.dateOfBirth,
-      bio: profileData.bio,
-      favoriteGenres: profileData.favoriteGenres
-    };
+    const updateData: Record<string, unknown> = {};
+    if (typeof profileData.username === 'string' && profileData.username.trim()) {
+      updateData.username = profileData.username.trim();
+    }
+    if (typeof profileData.avatarUrl === 'string' && profileData.avatarUrl.trim()) {
+      const trimmedUrl = profileData.avatarUrl.trim();
+      updateData.avatarUrl = trimmedUrl;
+      updateData.avatar = trimmedUrl;
+    }
+    if (typeof profileData.fullName === 'string' && profileData.fullName.trim()) {
+      updateData.fullname = profileData.fullName.trim();
+    }
 
     const response = await fetch(apiUrl(`authUpdateProfile`), {
       method: 'PUT',
@@ -842,11 +896,9 @@ const authService = {
 
       if (contentType && contentType.includes('application/json')) {
         const errorData = await response.json();
-        errorMessage = errorData.error || errorData.message || errorMessage;
-
+        errorMessage = errorData.responseStatus?.responseMessage || errorData.error || errorData.message || errorMessage;
       } else {
-        const textData = await response.text();
-
+        await response.text();
       }
 
       throw new Error(errorMessage);
@@ -856,6 +908,8 @@ const authService = {
 
     const currentUser = (() => {
       try {
+        const fromMem = getMemoryUser();
+        if (fromMem) return fromMem as UserPayload;
         const fromSS = (typeof window !== 'undefined' && window.sessionStorage)
           ? window.sessionStorage.getItem('user')
           : null;
@@ -863,7 +917,6 @@ const authService = {
           const decoded = obfDecode(fromSS) || fromSS;
           return JSON.parse(decoded) as UserPayload;
         }
-        // The "remember me" mode also keeps the user in the local storage.
         const fromLS = (typeof window !== 'undefined' && localStorage.getItem(REMEMBER_ME_KEY) === '1')
           ? localStorage.getItem('user')
           : null;
@@ -874,27 +927,24 @@ const authService = {
       } catch { /* ignore */ }
       return {} as UserPayload;
     })();
-    const updatedUser: UserPayload = {
-      ...currentUser,
-      fullname: data.user.fullname,
-      email: data.user.email,
-      phone: data.user.phone || '',
-      address: data.user.address || '',
-      date_of_birth: data.user.date_of_birth || '',
-      bio: data.user.bio || '',
-      avatar: data.user.avatar || currentUser.avatar || '',
-      favoriteGenres: data.user.favoriteGenres || [],
-      fullName: data.user.fullname,
-      dateOfBirth: data.user.date_of_birth
-    };
 
-    // The updated user is written to the session storage, and also to the
-    // local storage when the "remember me" flag is set.
+    const responseUser = (data.responseData?.user || data.responseData || data.user || {}) as Record<string, unknown>;
+    const updatedUser = sanitizeAndNormalizeUser(
+      {
+        ...currentUser,
+        ...responseUser,
+        ...(updateData.username ? { username: updateData.username } : {}),
+        ...(updateData.avatarUrl ? { avatarUrl: updateData.avatarUrl, avatar: updateData.avatarUrl } : {})
+      },
+      currentUser
+    );
+
+    setMemoryUser(updatedUser);
     persistUser(updatedUser);
 
     return {
       success: true,
-      message: data.message || 'Cập nhật thông tin thành công',
+      message: data.responseStatus?.responseMessage || data.message || 'Cập nhật thông tin thành công',
       user: updatedUser
     };
   },
@@ -932,14 +982,18 @@ const authService = {
 
     const newAvatarUrl: string =
       data.responseData?.avatarUrl ||
+      data.responseData?.user?.avatarUrl ||
       data.responseData?.asset?.secureUrl ||
       data.responseData?.asset?.url ||
       data.avatarUrl ||
+      data.user?.avatarUrl ||
       data.user?.avatar ||
       '';
 
     const currentUser = (() => {
       try {
+        const fromMem = getMemoryUser();
+        if (fromMem) return fromMem as UserPayload;
         const fromSS = (typeof window !== 'undefined' && window.sessionStorage)
           ? window.sessionStorage.getItem('user')
           : null;
@@ -958,19 +1012,34 @@ const authService = {
       } catch { /* ignore */ }
       return {} as UserPayload;
     })();
-    const updatedUser: UserPayload = {
-      ...currentUser,
-      avatar: newAvatarUrl || currentUser.avatar
-    };
+    const responseUser = (data.responseData?.user || data.user || {}) as Record<string, unknown>;
+    const updatedUser = sanitizeAndNormalizeUser(
+      {
+        ...currentUser,
+        ...responseUser,
+        avatarUrl: newAvatarUrl || currentUser.avatarUrl || currentUser.avatar,
+        avatar: newAvatarUrl || currentUser.avatarUrl || currentUser.avatar
+      },
+      currentUser
+    );
 
-    // The updated user is written to the session storage, and also to the
-    // local storage when the "remember me" flag is set.
+    setMemoryUser(updatedUser);
     persistUser(updatedUser);
+
+    // Ensure avatarUrl is persisted to the user profile in DB if /users/me/avatar only uploaded to storage
+    const resolvedUrl = newAvatarUrl || (updatedUser.avatarUrl as string) || '';
+    if (resolvedUrl && responseUser.avatarUrl !== resolvedUrl) {
+      await authService.updateProfile({ avatarUrl: resolvedUrl }).catch(() => undefined);
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+    }
 
     return {
       success: true,
       message: data.responseStatus?.responseMessage || data.message || 'Cập nhật avatar thành công',
-      avatarUrl: newAvatarUrl,
+      avatarUrl: resolvedUrl,
       user: updatedUser
     };
   },
@@ -983,13 +1052,16 @@ const authService = {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || data.message || 'Không thể lấy thông tin người dùng');
+      throw new Error(data.responseStatus?.responseMessage || data.error || data.message || 'Không thể lấy thông tin người dùng');
     }
 
-    // The profile is written to the session storage, and also to the local
-    // storage when the "remember me" flag is set.
-    persistUser(data.user as UserPayload);
-    return data.user as UserPayload;
+    const fallbackUser = (getMemoryUser() as UserPayload | null) ?? undefined;
+    const rawUser = (data.responseData?.user || data.responseData || data.user || data) as Record<string, unknown>;
+    const normalizedUser = sanitizeAndNormalizeUser(rawUser, fallbackUser);
+
+    setMemoryUser(normalizedUser);
+    persistUser(normalizedUser);
+    return normalizedUser;
   },
 
   changePassword: async (passwordData: PasswordData): Promise<{ success: boolean; message: string }> => {

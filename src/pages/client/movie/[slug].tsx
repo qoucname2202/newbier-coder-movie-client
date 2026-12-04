@@ -248,6 +248,7 @@ export default function MovieDetailPage({ initialSlug }: MovieDetailPageProps) {
       <MovieHeroHeader
         movie={typedMovie}
         isFavorite={isFavorite}
+        favoriteLoading={favoriteLoading}
         onToggleFavorite={toggleFavorite}
         onPlayTrailer={(m) => handleOpenTrailer(m)}
         onReport={handleReportMovie}

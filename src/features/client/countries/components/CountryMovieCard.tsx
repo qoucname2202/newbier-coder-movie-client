@@ -21,7 +21,6 @@ import { LOCAL_DEFAULT_POSTER } from '@/config/movieFallbackConfig';
 import { formatYear, getTaxonomyName } from '@/utils/taxonomy';
 import { cleanMovieTitle } from '@/utils/movieNormalizer';
 import { getWatchProgress } from '@/utils/watchProgress';
-import { formatDuration } from '@/features/client/formats/utils/formatHelpers';
 import watchLaterService from '@/API/services/watchLaterService';
 import type { CountryMovieItem, RawMovie } from '../types/country.types';
 import styles from '@/styles/CountryPage.module.css';
@@ -69,25 +68,8 @@ export const CountryMovieCard: React.FC<CountryMovieCardProps> = ({ movie, onPla
   const rawLang = (movie.lang || movie.language || 'Vietsub') as string;
   const langBadge = getTaxonomyName(rawLang);
 
-  // Episode current / Status / Duration (Fix single movies showing "...")
+  // Format classification for footer fallback
   const isSeries = movie.type === 'series' || (Array.isArray(movie.episodes) && (movie.episodes[0]?.server_data?.length || 0) > 1);
-  const episodeRaw = (movie.episodeCurrent || movie.episode_current || '') as string;
-  const isInvalidEpisode = !episodeRaw || episodeRaw.trim() === '...' || episodeRaw.trim() === '..' || episodeRaw.trim() === '.' || episodeRaw.toLowerCase() === 'null';
-
-  let topBadgeRight: string | null = null;
-  if (isSeries) {
-    if (!isInvalidEpisode) {
-      topBadgeRight = episodeRaw.startsWith('Tập') ? episodeRaw : `Tập ${episodeRaw}`;
-    } else {
-      const epCount = Array.isArray(movie.episodes) && movie.episodes[0]?.server_data?.length;
-      topBadgeRight = epCount ? `Tập ${epCount}` : 'Phim bộ';
-    }
-  } else {
-    // Single movie (Phim lẻ) - NEVER display "..."!
-    const rawTime = (movie.time || movie.duration) as string | undefined;
-    const dur = formatDuration(rawTime, '');
-    topBadgeRight = dur || 'Full';
-  }
 
   // Primary Genre for clean footer
   const primaryGenre = Array.isArray(movie.category) && movie.category[0]?.name
@@ -235,13 +217,6 @@ export const CountryMovieCard: React.FC<CountryMovieCardProps> = ({ movie, onPla
             {qualityBadge}
           </span>
         </div>
-
-        {/* Top-right Badge: Episode / Status / Duration */}
-        {topBadgeRight && (
-          <span className={styles.badgeEpisodeTopRight} title={`Trạng thái: ${topBadgeRight}`}>
-            {topBadgeRight}
-          </span>
-        )}
 
         {/* Bookmark Watch-Later Button */}
         <button

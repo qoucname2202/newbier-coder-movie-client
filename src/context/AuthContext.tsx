@@ -16,7 +16,7 @@ import React, {
 } from 'react';
 import { useRouter } from 'next/router';
 import { useSession, signOut, type SessionProviderProps } from 'next-auth/react';
-import authService, { getStoredAccessToken } from '@/API/services/authService';
+import authService, { getStoredAccessToken, sanitizeAndNormalizeUser } from '@/API/services/authService';
 import { getApiOrigin, resolveWebSocketUrl } from '@/config/apiBase';
 import {
   ensureSessionReady,
@@ -99,8 +99,18 @@ export interface AuthUser {
   fullname?: string;
   email?: string;
   username?: string;
+  avatarUrl?: string;
   avatar?: string;
   role?: string;
+  permissions?: string[];
+  status?: string;
+  blockedReason?: string;
+  blockedAt?: string | null;
+  failedLoginCount?: number;
+  forcedLogoutCount?: number;
+  mustChangePassword?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
   isAdmin?: boolean;
   isActive?: boolean;
   /**
@@ -334,7 +344,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         if (accessToken && storedUser) {
           try {
-            if (!cancelled) setUser(JSON.parse(storedUser));
+            const parsedUser = sanitizeAndNormalizeUser(JSON.parse(storedUser)) as AuthUser;
+            if (!cancelled) setUser(parsedUser);
+            if (!parsedUser.avatarUrl && !parsedUser.avatar) {
+              authService.getProfile().then((fresh) => {
+                if (!cancelled && fresh) setUser(fresh as AuthUser);
+              }).catch(() => {});
+            }
           } catch (err) {
             if (!cancelled) setUser(null);
           }
@@ -595,6 +611,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           window.sessionStorage.removeItem('accountStatusDisabledLogged');
         }
         setUser(data.user as AuthUser);
+        // Hydrate full profile (including persisted avatarUrl from DB) right after login
+        authService.getProfile().then((fresh) => {
+          if (fresh) {
+            setUser(fresh as AuthUser);
+          }
+        }).catch(() => {});
         return { success: true, data };
       }
       throw new Error('Login failed: no user info received');
@@ -658,6 +680,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       localStorage.removeItem('lastAccountStatusCheck');
       localStorage.removeItem('isAccountLocked');
+      localStorage.removeItem('c_fav_slugs');
 
       setUser(null);
       setError(null);
@@ -687,8 +710,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       setError(null);
       const result = await authService.updateProfile(profileData) as { user: AuthUser };
-      setUser(result.user);
-      return { success: true, user: result.user };
+      const normalized = sanitizeAndNormalizeUser(result.user) as AuthUser;
+      setMemoryUser(normalized);
+      setUser(normalized);
+      return { success: true, user: normalized };
     } catch (err) {
       const error = err as { response?: { data?: { isAccountLocked?: boolean } }; message?: string };
 
@@ -706,8 +731,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const uploadAvatar = async (file: File): Promise<{ success: boolean; avatarUrl?: string; error?: string; isAccountLocked?: boolean }> => {
     try {
       const result = await authService.uploadAvatar(file) as { user: AuthUser; avatarUrl?: string };
-      setUser(result.user);
-      return { success: true, avatarUrl: result.avatarUrl };
+      const normalized = sanitizeAndNormalizeUser(result.user) as AuthUser;
+      setMemoryUser(normalized);
+      setUser(normalized);
+      return { success: true, avatarUrl: result.avatarUrl || normalized.avatarUrl };
     } catch (err) {
       const error = err as { response?: { data?: { isAccountLocked?: boolean } }; message?: string };
 
@@ -727,8 +754,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       if (user) {
         const updatedUser = (await authService.getProfile()) as AuthUser;
-        setUser(updatedUser);
-        return updatedUser;
+        const normalized = sanitizeAndNormalizeUser(updatedUser, user) as AuthUser;
+        setMemoryUser(normalized);
+        setUser(normalized);
+        return normalized;
       }
       return null;
     } catch (err) {
@@ -743,25 +772,30 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const updateAvatarInUI = (updated: AuthUser): string | null => {
-    if (updated && updated.avatar) {
+    const rawAvatar = updated?.avatarUrl || updated?.avatar;
+    if (updated && rawAvatar) {
       // The relative avatar path is joined with the backend origin, not with
       // the `/api/v1` base. The fallback used to be the hardcoded
       // `http://localhost:5000`, so production always showed a broken image.
       const origin = getApiOrigin();
-      let avatarUrl = String(updated.avatar);
+      let avatarUrl = String(rawAvatar);
       if (avatarUrl.startsWith('/') && origin) {
         avatarUrl = `${origin}${avatarUrl}`;
       }
-      avatarUrl = `${avatarUrl}?t=${new Date().getTime()}`;
+      if (!avatarUrl.includes('?') && !avatarUrl.includes('cloudinary.com')) {
+        avatarUrl = `${avatarUrl}?t=${new Date().getTime()}`;
+      }
       // The user is updated in the memory of the tab, in sessionStorage
       // (and in localStorage when the "remember me" flag is set). The
       // payload never contains a token.
       try {
         const memoryUser = getMemoryUser() ?? {};
-        setMemoryUser({ ...memoryUser, avatar: avatarUrl });
+        const nextUser = sanitizeAndNormalizeUser({ ...memoryUser, avatarUrl, avatar: avatarUrl });
+        setMemoryUser(nextUser);
+        setUser(nextUser as AuthUser);
         const ssUser = window.sessionStorage ? window.sessionStorage.getItem('user') : null;
         const currentUser = ssUser ? (() => { try { const d = obfDecode(ssUser); return d ? JSON.parse(d) : {}; } catch { return {}; } })() : {};
-        const encoded = obfEncode(JSON.stringify({ ...currentUser, avatar: avatarUrl }));
+        const encoded = obfEncode(JSON.stringify(sanitizeAndNormalizeUser({ ...currentUser, avatarUrl, avatar: avatarUrl })));
         window.sessionStorage.setItem('user', encoded);
         if (localStorage.getItem('remember_me') === '1') {
           localStorage.setItem('user', encoded);

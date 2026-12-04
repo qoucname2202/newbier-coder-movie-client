@@ -195,6 +195,10 @@ axiosInstance.interceptors.request.use(async (config: InternalAxiosRequestConfig
     config.headers.Authorization = `Bearer ${token}`;
   }
 
+  if (config.method?.toLowerCase() === 'delete' && !config.data && config.headers) {
+    delete config.headers['Content-Type'];
+  }
+
   if (config.method === 'patch' || config.method === 'PATCH') {
     config.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, PATCH, OPTIONS';
     config.headers['Access-Control-Allow-Origin'] = '*';

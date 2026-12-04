@@ -17,6 +17,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 // The Zustand stores used for the caching.
 import { useMovieStore } from '@/stores/useMovieStore';
 import { useCommentStore } from '@/stores/useCommentStore';
+import { useFavoritesStore } from '@/stores/useFavoritesStore';
 import { MOVIE_CONFIG } from '@/config/movieConfig';
 import { SYSTEM_CONFIG } from '@/config/systemConfig';
 import {
@@ -357,7 +358,7 @@ export const useMovieDetail = (slug: string | undefined | null): UseMovieDetailR
     };
   }, []);
 
-  // Synchronize favorite status for the current authenticated user and listen for global changes
+  // Synchronize favorite status through shared Zustand store (no redundant API calls)
   useEffect(() => {
     if (!slug) return;
     let isSubscribed = true;
@@ -367,14 +368,21 @@ export const useMovieDetail = (slug: string | undefined | null): UseMovieDetailR
       return;
     }
 
-    import('@/API/services/favoritesService')
-      .then(({ default: favoritesService }) => favoritesService.checkFavoriteStatus(slug))
-      .then((fav) => {
-        if (isSubscribed) setIsFavorite(fav);
-      })
-      .catch(() => {
-        if (isSubscribed) setIsFavorite(false);
-      });
+    const store = useFavoritesStore.getState();
+    setIsFavorite(store.isFavorite(slug));
+
+    if (!store.initialized) {
+      store
+        .fetchFavorites(1, 50)
+        .then(() => {
+          if (isSubscribed) {
+            setIsFavorite(useFavoritesStore.getState().isFavorite(slug));
+          }
+        })
+        .catch(() => {
+          if (isSubscribed) setIsFavorite(false);
+        });
+    }
 
     const handleFavChange = (e: Event) => {
       const customEvent = e as CustomEvent<{ slug: string; isFavorite: boolean }>;
@@ -718,70 +726,42 @@ export const useMovieDetail = (slug: string | undefined | null): UseMovieDetailR
    *   - a 401 (the user has to sign in) is told apart from the other
    *     errors, so a false success is never reported when the API fails.
    */
+  /**
+   * Toggles favorite status for the current movie via shared store with
+   * anti-spam cooldown/in-flight guards and zero duplicate toast notifications.
+   */
   const toggleFavorite = useCallback(async (): Promise<void> => {
-    if (!slug) return;
+    if (!slug || favoriteLoading) return;
 
-    // Authentication check: user must be signed in to add or remove favorites
     const token = typeof window !== 'undefined' ? getStoredAccessToken() : null;
-    if (!token) {
-      const { toast } = await import('react-toastify');
-      toast.warning('Bạn cần đăng nhập để thêm phim vào danh sách yêu thích!', {
-        position: 'top-right',
-        autoClose: 3500,
-        theme: 'dark'
-      });
-      return;
-    }
+    if (!token) return;
+
+    const store = useFavoritesStore.getState();
+    if (store.isSlugBusy(slug)) return;
 
     setFavoriteLoading(true);
     try {
-      const { default: favoritesService } = await import('@/API/services/favoritesService');
-      const result = isFavorite
-        ? await favoritesService.removeFromFavorites(slug)
-        : await favoritesService.addToFavorites({
-            slug,
-            name: movie?.name,
-            origin_name: movie?.origin_name,
-            poster_url: movie?.poster_url,
-            thumb_url: movie?.thumb_url,
-            year: movie?.year,
-            quality: movie?.quality,
-            type: movie?.type,
-            _id: movie?._id,
-            id: movie?.id
-          } as Parameters<typeof favoritesService.addToFavorites>[0]);
-
-      if (result.success) {
-        const nextState = !isFavorite;
-        setIsFavorite(nextState);
-        const { toast } = await import('react-toastify');
-        toast.success(
-          nextState ? 'Đã thêm phim vào danh sách yêu thích!' : 'Đã xóa phim khỏi danh sách yêu thích!',
-          {
-            position: 'top-right',
-            autoClose: 2500,
-            theme: 'dark'
-          }
-        );
-      } else {
-        const { toast } = await import('react-toastify');
-        toast.error(result.message || 'Không thể cập nhật danh sách yêu thích', {
-          position: 'top-right',
-          autoClose: 3500,
-          theme: 'dark'
-        });
-      }
-    } catch {
-      const { toast } = await import('react-toastify');
-      toast.error('Có lỗi xảy ra khi kết nối máy chủ', {
-        position: 'top-right',
-        autoClose: 3500,
-        theme: 'dark'
+      const parsedYear = typeof movie?.year === 'number' ? movie.year : Number(movie?.year);
+      const ok = await store.toggleFavorite({
+        slug,
+        name: movie?.name,
+        title: movie?.name,
+        origin_name: movie?.origin_name,
+        poster_url: movie?.poster_url,
+        thumb_url: movie?.thumb_url,
+        year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : undefined,
+        quality: movie?.quality,
+        type: movie?.type,
+        _id: movie?._id,
+        id: movie?.id
       });
+      if (ok) {
+        setIsFavorite(useFavoritesStore.getState().isFavorite(slug));
+      }
     } finally {
       setFavoriteLoading(false);
     }
-  }, [slug, isFavorite, movie]);
+  }, [slug, favoriteLoading, movie]);
 
   /**
    * Submits a comment written by the user.
