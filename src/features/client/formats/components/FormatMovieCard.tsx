@@ -14,7 +14,7 @@
 
 import React, { useState, MouseEvent } from 'react';
 import Link from 'next/link';
-import { FaPlay, FaStar, FaClock, FaBookmark, FaRegBookmark, FaExclamationCircle } from 'react-icons/fa';
+import { FaPlay, FaStar, FaBookmark, FaRegBookmark, FaExclamationCircle } from 'react-icons/fa';
 import { resolveImageUrl } from '@/config/movieConfig';
 import { LOCAL_DEFAULT_POSTER } from '@/config/movieFallbackConfig';
 import { formatYear } from '@/utils/taxonomy';
@@ -22,7 +22,6 @@ import { cleanMovieTitle } from '@/utils/movieNormalizer';
 import { getWatchProgress } from '@/utils/watchProgress';
 import watchLaterService from '@/API/services/watchLaterService';
 import {
-  formatDuration,
   getQualityTier,
   getLanguageType,
   type QualityTier,
@@ -69,10 +68,6 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
     rawEpisode.toLowerCase() !== 'null'
       ? rawEpisode.trim()
       : null;
-
-  // Duration badge (Priority for feature movies - NEVER display "...")
-  const rawDuration = movie.duration || (movie.time as string) || (movie.runtime as string);
-  const formattedDuration = formatDuration(rawDuration, 'Full');
 
   // 2. Quality tier & badge styling
   const qualityTier: QualityTier = getQualityTier(movie.quality);
@@ -243,18 +238,6 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
             </span>
           )}
         </div>
-
-        {/* Top-right Badge: Episode for Series, or Duration for Feature Movie */}
-        {episodeBadgeText ? (
-          <span className={styles.badgeEpisodeTopRight} title={`Tập: ${episodeBadgeText}`}>
-            {episodeBadgeText}
-          </span>
-        ) : formattedDuration ? (
-          <span className={styles.badgeDurationTopRight} title={`Thời lượng: ${formattedDuration}`}>
-            <FaClock className={styles.clockIcon} aria-hidden="true" />
-            <span>{formattedDuration}</span>
-          </span>
-        ) : null}
 
         {/* Bookmark (Watch Later) Button */}
         <button

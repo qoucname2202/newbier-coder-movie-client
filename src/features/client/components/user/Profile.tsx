@@ -16,7 +16,6 @@ import {
   FaHistory,
   FaShieldAlt,
   FaLock,
-  FaCrown,
   FaCheckCircle,
   FaCamera,
   FaTrash,
@@ -25,45 +24,54 @@ import {
   FaClock,
   FaFilm,
   FaCalendarAlt,
-  FaMapMarkerAlt,
-  FaPhone,
-  FaEnvelope,
   FaSignOutAlt,
   FaSpinner,
   FaEye,
   FaEyeSlash,
-  FaArrowRight
+  FaArrowRight,
+  FaIdBadge,
+  FaExclamationTriangle
 } from 'react-icons/fa';
 
-import { useAuth } from '@/context/AuthContext';
-import authService, { type ProfileData, type PasswordData } from '@/API/services/authService';
-import favoritesService, { type FavoriteMovie } from '@/API/services/favoritesService';
+import { useAuth, type AuthUser } from '@/context/AuthContext';
+import authService, { type ProfileData, type PasswordData, type UserPayload } from '@/API/services/authService';
 import watchlistService, { type WatchlistMovie } from '@/API/services/watchlistService';
 import historyService, { type HistoryItem } from '@/API/services/historyService';
+import { useFavoritesStore } from '@/stores/useFavoritesStore';
 import styles from '@/styles/Profile.module.css';
 
 /** Available tabs in the Profile Dashboard */
 type ProfileTab = 'overview' | 'favorites' | 'watchlist' | 'history' | 'security';
 
-/** List of available popular movie genres */
-const AVAILABLE_GENRES = [
-  'Hành Động',
-  'Tình Cảm',
-  'Hài Hước',
-  'Kinh Dị',
-  'Viễn Tưởng',
-  'Hoạt Hình',
-  'Anime',
-  'Võ Thuật',
-  'Tâm Lý',
-  'Phiêu Lưu',
-  'Bí Ẩn',
-  'Gia Đình'
-] as const;
+/**
+ * Formats an ISO timestamp into readable Vietnamese date-time string.
+ *
+ * @param rawDate - ISO date string from User schema (`createdAt`, `updatedAt`, `blockedAt`).
+ * @param emptyText - Fallback text when date is empty or invalid.
+ * @returns Formatted date-time string.
+ */
+const formatSchemaDateTime = (rawDate: unknown, emptyText = 'Chưa cập nhật'): string => {
+  if (typeof rawDate !== 'string' || !rawDate.trim()) return emptyText;
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return emptyText;
+  return parsed.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+};
 
 const ProfilePage: React.FC = () => {
   const router = useRouter();
-  const { user, isAuthenticated, loading: authLoading, logout, refreshUser } = useAuth();
+  const { user, isAuthenticated, loading: authLoading, logout, refreshUser, uploadAvatar, updateProfile } = useAuth();
+
+  const favorites = useFavoritesStore((s) => s.favorites);
+  const favoritesLoading = useFavoritesStore((s) => s.loading);
+  const favoritesInitialized = useFavoritesStore((s) => s.initialized);
+  const fetchFavoritesStore = useFavoritesStore((s) => s.fetchFavorites);
+  const removeFavoriteStore = useFavoritesStore((s) => s.removeFavorite);
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('overview');
   const [loadingProfile, setLoadingProfile] = useState<boolean>(true);
@@ -72,15 +80,15 @@ const ProfilePage: React.FC = () => {
   const [uploadingAvatar, setUploadingAvatar] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Form Fields
-  const [fullName, setFullName] = useState<string>('');
-  const [email, setEmail] = useState<string>('');
-  const [phone, setPhone] = useState<string>('');
-  const [address, setAddress] = useState<string>('');
-  const [dateOfBirth, setDateOfBirth] = useState<string>('');
-  const [bio, setBio] = useState<string>('');
-  const [favoriteGenres, setFavoriteGenres] = useState<string[]>([]);
+  // User Schema State (only non-sensitive core profile fields)
+  const [userId, setUserId] = useState<string>('');
+  const [username, setUsername] = useState<string>('');
   const [avatarUrl, setAvatarUrl] = useState<string>('/img/user-avatar.png');
+  const [role, setRole] = useState<string>('USER');
+  const [status, setStatus] = useState<string>('ACTIVE');
+  const [blockedReason, setBlockedReason] = useState<string>('');
+  const [blockedAt, setBlockedAt] = useState<string | null>(null);
+  const [createdAt, setCreatedAt] = useState<string>('');
 
   // Change Password Fields
   const [currentPassword, setCurrentPassword] = useState<string>('');
@@ -91,12 +99,29 @@ const ProfilePage: React.FC = () => {
   const [showConfirmPass, setShowConfirmPass] = useState<boolean>(false);
 
   // Collections Data
-  const [favorites, setFavorites] = useState<FavoriteMovie[]>([]);
-  const [favoritesLoading, setFavoritesLoading] = useState<boolean>(false);
   const [watchlist, setWatchlist] = useState<WatchlistMovie[]>([]);
   const [watchlistLoading, setWatchlistLoading] = useState<boolean>(false);
   const [historyList, setHistoryList] = useState<Array<{ id: string; title: string; slug?: string; thumbnail?: string; progress?: number; epName?: string }>>([]);
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
+
+  /** Applies a sanitized user payload to schema-aligned profile state. */
+  const applyUserSchemaToForm = useCallback((source: UserPayload | AuthUser): void => {
+    const getStr = (val: unknown, fallback = ''): string => (typeof val === 'string' ? val : fallback);
+
+    const resolvedAvatar = getStr(source.avatarUrl) || getStr(source.avatar);
+    setUserId(getStr(source._id) || getStr(source.id));
+    setUsername(getStr(source.username) || getStr(source.fullname));
+    setRole(getStr(source.role, 'USER'));
+    setStatus(getStr(source.status, 'ACTIVE'));
+    setBlockedReason(getStr(source.blockedReason));
+    setBlockedAt(typeof source.blockedAt === 'string' ? source.blockedAt : null);
+    setCreatedAt(getStr(source.createdAt));
+    if (resolvedAvatar) {
+      setAvatarUrl(resolvedAvatar);
+    } else {
+      setAvatarUrl('/img/user-avatar.png');
+    }
+  }, []);
 
   // Redirect if not signed in
   useEffect(() => {
@@ -106,7 +131,7 @@ const ProfilePage: React.FC = () => {
     }
   }, [authLoading, isAuthenticated, router]);
 
-  // Load User Profile Data
+  // Load User Profile Data once per authenticated session
   useEffect(() => {
     let isSubscribed = true;
 
@@ -116,25 +141,11 @@ const ProfilePage: React.FC = () => {
         setLoadingProfile(true);
         const profile = await authService.getProfile();
         if (!isSubscribed) return;
-
-        const getStr = (val: unknown, fallback = ''): string => (typeof val === 'string' ? val : fallback);
-
-        setFullName(getStr(profile.fullname) || getStr(profile.fullName) || getStr((user as Record<string, unknown>)?.name) || '');
-        setEmail(getStr(profile.email) || getStr((user as Record<string, unknown>)?.email) || '');
-        setPhone(getStr(profile.phone));
-        setAddress(getStr(profile.address));
-        setDateOfBirth(getStr(profile.date_of_birth) || getStr(profile.dateOfBirth));
-        setBio(getStr(profile.bio));
-        setFavoriteGenres(Array.isArray(profile.favoriteGenres) ? (profile.favoriteGenres as string[]) : []);
-        setAvatarUrl(getStr(profile.avatarUrl) || getStr(profile.avatar) || '/img/user-avatar.png');
+        applyUserSchemaToForm(profile);
       } catch {
         if (!isSubscribed) return;
-        // Fallback to user context
         if (user) {
-          const u = user as unknown as { fullname?: string; name?: string; email?: string; avatar?: string };
-          setFullName(u.fullname || u.name || '');
-          setEmail(u.email || '');
-          setAvatarUrl(u.avatar || '/img/user-avatar.png');
+          applyUserSchemaToForm(user);
         }
       } finally {
         if (isSubscribed) setLoadingProfile(false);
@@ -145,20 +156,18 @@ const ProfilePage: React.FC = () => {
     return () => {
       isSubscribed = false;
     };
-  }, [isAuthenticated, user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, user?._id, applyUserSchemaToForm]);
 
-  // Load Favorites on tab change or initial load
-  const loadFavorites = useCallback(async (): Promise<void> => {
-    try {
-      setFavoritesLoading(true);
-      const list = await favoritesService.getFavorites(1, 20);
-      setFavorites(list);
-    } catch {
-      setFavorites([]);
-    } finally {
-      setFavoritesLoading(false);
+  // Keep hero avatar synchronized if updated via AuthContext
+  useEffect(() => {
+    const nextAvatar =
+      (typeof user?.avatarUrl === 'string' ? user.avatarUrl : '') ||
+      (typeof user?.avatar === 'string' ? user.avatar : '');
+    if (nextAvatar) {
+      setAvatarUrl(nextAvatar);
     }
-  }, []);
+  }, [user?.avatarUrl, user?.avatar]);
 
   // Load Watchlist
   const loadWatchlist = useCallback(async (): Promise<void> => {
@@ -195,70 +204,79 @@ const ProfilePage: React.FC = () => {
     }
   }, []);
 
-  // Fetch collections when switching tabs
+  // Fetch collections when switching tabs (uses shared store for favorites)
   useEffect(() => {
     if (!isAuthenticated) return;
-    if (activeTab === 'favorites') {
-      loadFavorites();
+    if (activeTab === 'favorites' && !favoritesInitialized) {
+      fetchFavoritesStore(1, 50);
     } else if (activeTab === 'watchlist') {
       loadWatchlist();
     } else if (activeTab === 'history') {
       loadHistory();
     }
-  }, [activeTab, isAuthenticated, loadFavorites, loadWatchlist, loadHistory]);
+  }, [activeTab, isAuthenticated, favoritesInitialized, fetchFavoritesStore, loadWatchlist, loadHistory]);
 
-  // Initial stats prefetch
+  // Initial stats prefetch (deduplicated via store)
   useEffect(() => {
     if (!isAuthenticated) return;
-    loadFavorites();
+    if (!favoritesInitialized) {
+      fetchFavoritesStore(1, 50);
+    }
     loadWatchlist();
     loadHistory();
-  }, [isAuthenticated, loadFavorites, loadWatchlist, loadHistory]);
+  }, [isAuthenticated, favoritesInitialized, fetchFavoritesStore, loadWatchlist, loadHistory]);
 
-  // Handle Genre Tag Toggle
-  const toggleGenre = (genre: string): void => {
-    setFavoriteGenres((prev) =>
-      prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre]
-    );
-  };
-
-  // Handle Save Profile
+  /**
+   * Saves editable user profile field (`username`).
+   *
+   * @param e - Form submit event.
+   */
   const handleSaveProfile = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
+    const trimmedUsername = username.trim();
+
+    if (trimmedUsername.length < 3) {
+      toast.warning('Username phải có ít nhất 3 ký tự', {
+        position: 'top-right',
+        autoClose: 3000,
+        theme: 'dark'
+      });
+      return;
+    }
+
     try {
       setSavingProfile(true);
       const payload: ProfileData = {
-        fullName,
-        phone,
-        address,
-        dateOfBirth,
-        bio,
-        favoriteGenres
+        username: trimmedUsername
       };
-      const result = await authService.updateProfile(payload);
+      const result = await updateProfile(payload);
       if (result.success) {
+        if (result.user) {
+          applyUserSchemaToForm(result.user);
+        }
         toast.success('Cập nhật thông tin hồ sơ thành công!', {
+          toastId: 'profile-update-success',
           position: 'top-right',
           autoClose: 3000,
           theme: 'dark'
         });
-        if (typeof refreshUser === 'function') {
-          await refreshUser();
-        }
       } else {
-        toast.error(result.message || 'Cập nhật thông tin thất bại');
+        toast.error(result.error || 'Cập nhật thông tin thất bại');
       }
     } catch (err) {
-      const e = err as Error;
-      toast.error(e.message || 'Có lỗi xảy ra khi lưu thông tin');
+      const eObj = err as Error;
+      toast.error(eObj.message || 'Có lỗi xảy ra khi lưu thông tin');
     } finally {
       setSavingProfile(false);
     }
   };
 
   /**
-   * Handle Avatar Upload to backend API via multipart/form-data.
-   * Target endpoint: POST /api/v1/users/me/avatar
+   * Uploads a new avatar image via multipart/form-data, synchronizes the resulting
+   * `avatarUrl` into AuthContext/profile storage (and backend profile if needed),
+   * and shows a single upload confirmation toast.
+   *
+   * @param e - File input change event.
    */
   const handleAvatarFileChange = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = e.target.files?.[0];
@@ -280,19 +298,34 @@ const ProfilePage: React.FC = () => {
 
     try {
       setUploadingAvatar(true);
-      const res = await authService.uploadAvatar(file);
+      const res = await uploadAvatar(file);
       if (res.success && res.avatarUrl) {
-        setAvatarUrl(res.avatarUrl);
-        toast.success('Cập nhật ảnh đại diện thành công!', {
+        const uploadedUrl = res.avatarUrl;
+        setAvatarUrl(uploadedUrl);
+
+        // Best-effort sync to profile endpoint if authUserDetail does not yet reflect the new avatarUrl
+        if (typeof refreshUser === 'function') {
+          const refreshed = await refreshUser();
+          const serverAvatar = refreshed?.avatarUrl || refreshed?.avatar || '';
+          if (serverAvatar !== uploadedUrl) {
+            await updateProfile({
+              ...(username.trim() ? { username: username.trim() } : {}),
+              avatarUrl: uploadedUrl
+            }).catch(() => undefined);
+          } else if (refreshed) {
+            applyUserSchemaToForm(refreshed);
+          }
+        }
+
+        setAvatarUrl(uploadedUrl);
+        toast.success('Upload và lưu ảnh đại diện vào hồ sơ thành công!', {
+          toastId: 'avatar-upload-success',
           position: 'top-right',
           autoClose: 3000,
           theme: 'dark'
         });
-        if (typeof refreshUser === 'function') {
-          await refreshUser();
-        }
       } else {
-        toast.error(res.message || 'Tải lên ảnh đại diện thất bại');
+        toast.error(res.error || 'Tải lên ảnh đại diện thất bại');
       }
     } catch (err) {
       const error = err as Error;
@@ -350,22 +383,16 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  // Handle Remove from Favorites
+  /**
+   * Removes a movie from favorites through the shared store without duplicate toast spam.
+   *
+   * @param movieId - Movie identifier fallback.
+   * @param slug - Movie slug identifier.
+   */
   const handleRemoveFavorite = async (movieId: string, slug?: string): Promise<void> => {
-    try {
-      const prev = favorites;
-      setFavorites((f) => f.filter((item) => item.id !== movieId));
-      const res = await favoritesService.removeFromFavorites(movieId, slug);
-      if (res.success) {
-        toast.success('Đã xóa phim khỏi danh sách yêu thích');
-      } else {
-        setFavorites(prev);
-        toast.error(res.message || 'Không thể xóa phim');
-      }
-    } catch {
-      toast.error('Có lỗi xảy ra khi xóa phim');
-      loadFavorites();
-    }
+    const targetSlug = slug || movieId;
+    if (!targetSlug) return;
+    await removeFavoriteStore(targetSlug);
   };
 
   // Handle Remove from Watchlist
@@ -396,13 +423,15 @@ const ProfilePage: React.FC = () => {
   };
 
   const formattedJoinDate = useMemo(() => {
-    const rawDate = (user as { createdAt?: string })?.createdAt;
-    if (!rawDate) return 'Thành viên 2026';
+    const rawDate = createdAt || (user as { createdAt?: string })?.createdAt;
+    if (!rawDate) return 'Chưa có thông tin ngày tạo';
     const d = new Date(rawDate);
-    return isNaN(d.getTime()) ? 'Thành viên 2026' : `Thành viên từ ${d.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' })}`;
-  }, [user]);
+    return isNaN(d.getTime())
+      ? 'Chưa có thông tin ngày tạo'
+      : `Tham gia từ ${d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+  }, [createdAt, user]);
 
-  if (authLoading || (loadingProfile && !fullName)) {
+  if (authLoading || (loadingProfile && !username)) {
     return (
       <div className={styles.profilePage}>
         <div className={styles.mainContainer}>
@@ -443,7 +472,7 @@ const ProfilePage: React.FC = () => {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={avatarUrl}
-                  alt={fullName || 'Avatar'}
+                  alt={username || 'Avatar'}
                   className={`${styles.avatarImage} ${uploadingAvatar ? styles.avatarImageUploading : ''}`}
                   onError={(e) => {
                     const img = e.currentTarget as HTMLImageElement;
@@ -472,17 +501,25 @@ const ProfilePage: React.FC = () => {
 
               <div className={styles.userInfo}>
                 <h1 className={styles.userName}>
-                  <span>{fullName || 'Người Dùng Xem Phim'}</span>
-                  <FaCheckCircle className="text-success" size={18} title="Tài khoản đã xác thực" />
+                  <span>{username || 'Tài Khoản'}</span>
+                  {status === 'ACTIVE' && (
+                    <FaCheckCircle className="text-success" size={18} title="Tài khoản đang hoạt động" />
+                  )}
                 </h1>
-                <p className={styles.userEmail}>
-                  <FaEnvelope size={13} />
-                  <span>{email || 'Chưa liên kết email'}</span>
-                </p>
+                {userId && (
+                  <p className={styles.userEmail}>
+                    <FaIdBadge size={13} />
+                    <span>ID: {userId}</span>
+                  </p>
+                )}
                 <div className={styles.metaTagsRow}>
                   <span className={`${styles.roleBadge} ${styles.roleBadgeVip}`}>
-                    <FaCrown />
-                    <span>PREMIUM VIP</span>
+                    <FaShieldAlt />
+                    <span>{role || 'USER'}</span>
+                  </span>
+                  <span className={styles.joinDateBadge}>
+                    <FaCheckCircle size={12} />
+                    <span>{status || 'ACTIVE'}</span>
                   </span>
                   <span className={styles.joinDateBadge}>
                     <FaCalendarAlt size={12} />
@@ -618,130 +655,113 @@ const ProfilePage: React.FC = () => {
             <form onSubmit={handleSaveProfile}>
               <div className={styles.formGrid}>
                 <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel} htmlFor="profile-fullname">
+                  <label className={styles.fieldLabel} htmlFor="profile-username">
                     <FaUser size={12} />
-                    <span>Họ và tên</span>
+                    <span>Tên đăng nhập (username)</span>
                   </label>
                   <div className={styles.inputWrap}>
                     <FaUser className={styles.inputIcon} />
                     <input
                       type="text"
-                      id="profile-fullname"
+                      id="profile-username"
                       className={styles.textInput}
-                      placeholder="Nhập họ và tên đầy đủ"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Nhập username (tối thiểu 3 ký tự)"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      required
                     />
                   </div>
                 </div>
 
                 <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel} htmlFor="profile-email">
-                    <FaEnvelope size={12} />
-                    <span>Email tài khoản (Bảo mật)</span>
+                  <label className={styles.fieldLabel} htmlFor="profile-userid">
+                    <FaIdBadge size={12} />
+                    <span>Mã tài khoản (_id)</span>
                   </label>
                   <div className={styles.inputWrap}>
                     <FaLock className={styles.inputIcon} />
                     <input
-                      type="email"
-                      id="profile-email"
+                      type="text"
+                      id="profile-userid"
                       className={styles.textInput}
-                      value={email}
+                      value={userId || 'Chưa có dữ liệu'}
                       disabled
-                      title="Email đăng nhập không thể thay đổi trực tiếp"
+                      title="ID tài khoản do hệ thống quản lý"
                     />
                   </div>
                 </div>
 
                 <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel} htmlFor="profile-phone">
-                    <FaPhone size={12} />
-                    <span>Số điện thoại liên hệ</span>
+                  <label className={styles.fieldLabel} htmlFor="profile-role">
+                    <FaShieldAlt size={12} />
+                    <span>Vai trò (role)</span>
                   </label>
                   <div className={styles.inputWrap}>
-                    <FaPhone className={styles.inputIcon} />
-                    <input
-                      type="tel"
-                      id="profile-phone"
-                      className={styles.textInput}
-                      placeholder="Nhập số điện thoại"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel} htmlFor="profile-dob">
-                    <FaCalendarAlt size={12} />
-                    <span>Ngày sinh</span>
-                  </label>
-                  <div className={styles.inputWrap}>
-                    <FaCalendarAlt className={styles.inputIcon} />
-                    <input
-                      type="date"
-                      id="profile-dob"
-                      className={styles.textInput}
-                      value={dateOfBirth}
-                      onChange={(e) => setDateOfBirth(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className={`${styles.fieldGroup} ${styles.formGridFull}`}>
-                  <label className={styles.fieldLabel} htmlFor="profile-address">
-                    <FaMapMarkerAlt size={12} />
-                    <span>Địa chỉ / Tỉnh Thành</span>
-                  </label>
-                  <div className={styles.inputWrap}>
-                    <FaMapMarkerAlt className={styles.inputIcon} />
+                    <FaShieldAlt className={styles.inputIcon} />
                     <input
                       type="text"
-                      id="profile-address"
+                      id="profile-role"
                       className={styles.textInput}
-                      placeholder="Ví dụ: TP. Hồ Chí Minh, Việt Nam"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
+                      value={role}
+                      disabled
                     />
                   </div>
                 </div>
 
-                <div className={`${styles.fieldGroup} ${styles.formGridFull}`}>
-                  <label className={styles.fieldLabel} htmlFor="profile-bio">
-                    <span>Giới thiệu bản thân (Bio)</span>
+                <div className={styles.fieldGroup}>
+                  <label className={styles.fieldLabel} htmlFor="profile-status">
+                    <FaCheckCircle size={12} />
+                    <span>Trạng thái (status)</span>
                   </label>
-                  <textarea
-                    id="profile-bio"
-                    className={styles.textareaInput}
-                    placeholder="Viết một vài dòng ngắn về gu xem phim hoặc sở thích điện ảnh của bạn..."
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                  />
-                </div>
-
-                {/* Genre Tag Selection */}
-                <div className={`${styles.fieldGroup} ${styles.formGridFull}`}>
-                  <label className={styles.fieldLabel}>
-                    <FaFilm size={12} />
-                    <span>Thể loại phim bạn yêu thích nhất</span>
-                  </label>
-                  <div className={styles.genreChipsDeck}>
-                    {AVAILABLE_GENRES.map((genre) => {
-                      const isActive = favoriteGenres.includes(genre);
-                      return (
-                        <button
-                          key={genre}
-                          type="button"
-                          className={`${styles.genreChip} ${isActive ? styles.genreChipActive : ''}`}
-                          onClick={() => toggleGenre(genre)}
-                        >
-                          {isActive && <FaCheckCircle className="me-1" size={11} />}
-                          <span>{genre}</span>
-                        </button>
-                      );
-                    })}
+                  <div className={styles.inputWrap}>
+                    <FaCheckCircle className={styles.inputIcon} />
+                    <input
+                      type="text"
+                      id="profile-status"
+                      className={styles.textInput}
+                      value={status}
+                      disabled
+                    />
                   </div>
                 </div>
+
+                {(blockedReason || blockedAt) && (
+                  <>
+                    <div className={styles.fieldGroup}>
+                      <label className={styles.fieldLabel} htmlFor="profile-blocked-reason">
+                        <FaExclamationTriangle size={12} />
+                        <span>Lý do khóa (blockedReason)</span>
+                      </label>
+                      <div className={styles.inputWrap}>
+                        <FaExclamationTriangle className={styles.inputIcon} />
+                        <input
+                          type="text"
+                          id="profile-blocked-reason"
+                          className={styles.textInput}
+                          value={blockedReason || 'Không có'}
+                          disabled
+                        />
+                      </div>
+                    </div>
+
+                    <div className={styles.fieldGroup}>
+                      <label className={styles.fieldLabel} htmlFor="profile-blocked-at">
+                        <FaCalendarAlt size={12} />
+                        <span>Thời điểm khóa (blockedAt)</span>
+                      </label>
+                      <div className={styles.inputWrap}>
+                        <FaCalendarAlt className={styles.inputIcon} />
+                        <input
+                          type="text"
+                          id="profile-blocked-at"
+                          className={styles.textInput}
+                          value={formatSchemaDateTime(blockedAt, 'Không có')}
+                          disabled
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className={styles.formSubmitRow}>

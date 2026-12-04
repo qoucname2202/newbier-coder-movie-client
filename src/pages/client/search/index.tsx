@@ -402,10 +402,6 @@ export default function SearchPage() {
                 <div className="skeleton-card h-100">
                   <div className="skeleton-poster position-relative">
                     <div className="skeleton-shimmer" />
-                    <div className="skeleton-badges year-quality">
-                      <div className="skeleton-badge" />
-                      <div className="skeleton-badge ms-1" />
-                    </div>
                     <div className="skeleton-badges episode-status">
                       <div className="skeleton-badge-wide" />
                     </div>
@@ -470,10 +466,6 @@ export default function SearchPage() {
                             <div className="overlay position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center">
                               <button className="play-button"><i className="bi bi-play-fill" /></button>
                             </div>
-                            <div className="movie-badges year-quality">
-                              {movie.year && <span className="badge bg-danger">{formatYear(movie.year)}</span>}
-                              {movie.quality && <span className="badge bg-primary ms-1">{movie.quality}</span>}
-                            </div>
                             <div className="movie-badges episode-status">
                               {movie.type === 'series' ? (
                                 movie.episode_current ? (
@@ -511,10 +503,6 @@ export default function SearchPage() {
                         <div className="skeleton-card h-100">
                           <div className="skeleton-poster position-relative">
                             <div className="skeleton-shimmer" />
-                            <div className="skeleton-badges year-quality">
-                              <div className="skeleton-badge" />
-                              <div className="skeleton-badge ms-1" />
-                            </div>
                             <div className="skeleton-badges episode-status">
                               <div className="skeleton-badge-wide" />
                             </div>

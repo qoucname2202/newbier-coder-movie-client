@@ -93,6 +93,7 @@ export interface MovieHeroHeaderProps {
   movie?: HeroHeaderMovie | null;
   onPlayTrailer?: (movie: HeroHeaderMovie) => void;
   isFavorite?: boolean;
+  favoriteLoading?: boolean;
   onToggleFavorite?: () => void;
   onReport?: () => void;
 }
@@ -109,6 +110,7 @@ export const MovieHeroHeader: React.FC<MovieHeroHeaderProps> = ({
   movie,
   onPlayTrailer,
   isFavorite = false,
+  favoriteLoading = false,
   onToggleFavorite,
   onReport
 }) => {
@@ -454,6 +456,9 @@ export const MovieHeroHeader: React.FC<MovieHeroHeaderProps> = ({
                   type="button"
                   className={`${styles.toolBtn} ${isFavorite ? styles.toolBtnActive : ''}`}
                   onClick={onToggleFavorite}
+                  disabled={favoriteLoading}
+                  aria-busy={favoriteLoading}
+                  aria-pressed={isFavorite}
                   title={isFavorite ? 'Bỏ theo dõi bộ phim' : 'Thêm phim vào danh sách theo dõi'}
                 >
                   <i className={`${isFavorite ? 'fas fa-heart text-danger' : 'far fa-heart'} ${isFavorite ? styles.heartActive : ''}`} />

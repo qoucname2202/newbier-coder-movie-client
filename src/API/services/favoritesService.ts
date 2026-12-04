@@ -685,48 +685,96 @@ const toServiceError = (error: unknown): FavoritesServiceError => {
 // SERVICE
 // ============================================================
 
+/** Short cache TTL (15s) to prevent duplicate full-list fetches across route transitions. */
+const FAVORITES_CACHE_TTL_MS = 15_000;
+/** Minimum cooldown (350ms) between identical favorite mutations on the same slug. */
+const FAVORITE_MUTATION_COOLDOWN_MS = 350;
+
+interface FavoritesCacheEntry {
+  data: FavoriteMovie[];
+  timestamp: number;
+}
+
+const _favoritesInFlight = new Map<string, Promise<FavoriteMovie[]>>();
+const _favoritesCache = new Map<string, FavoritesCacheEntry>();
+const _mutationInFlight = new Map<string, Promise<FavoriteOpResult>>();
+const _lastMutationAt = new Map<string, number>();
+
+/** Clears in-memory favorites request cache (called after mutations or logout). */
+export const clearFavoritesCache = (): void => {
+  _favoritesCache.clear();
+};
+
 const favoritesService = {
   /**
-   * Loads the favorites of the current user.
+   * Loads the favorites of the current user with in-flight deduplication and
+   * short-TTL response caching to avoid redundant API/hydration storms.
    *
    * Endpoint: `GET {API}/users/me/favorites`. It needs a Bearer token.
    *
-   * A `FavoritesServiceError` is thrown on failure (401, 403, 404, 5xx or a
-   * network problem), so the UI can tell "the user has to sign in" apart
-   * from "the data could not be loaded".
-   *
+   * @param page - Page number (default 1).
+   * @param limit - Page size (default 20).
+   * @param forceRefresh - Bypass the short TTL cache when explicitly refreshing.
    * @returns The list of favorite movies, in the UI shape.
    */
-  getFavorites: async (page: number = 1, limit: number = 20): Promise<FavoriteMovie[]> => {
-    try {
-      const response = await axiosInstance.get(endpoints.favorites.getAll(page, limit));
-      const payload = response.data;
+  getFavorites: async (
+    page: number = 1,
+    limit: number = 20,
+    forceRefresh: boolean = false
+  ): Promise<FavoriteMovie[]> => {
+    const cacheKey = `${page}:${limit}`;
 
-      const envelopeError = readEnvelopeError(payload);
-      if (envelopeError) {
-        throw new FavoritesServiceError(
-          envelopeError.message,
-          'unknown',
-          response.status
-        );
+    if (!forceRefresh) {
+      const cached = _favoritesCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < FAVORITES_CACHE_TTL_MS) {
+        return cached.data;
       }
-
-      const raw = unwrapFavorites(payload);
-      if (raw.length === 0) return [];
-
-      const mapped = raw.map(mapFavorite);
-      return await hydrateMissingDetails(mapped);
-    } catch (error) {
-      if (error instanceof FavoritesServiceError) throw error;
-      throw toServiceError(error);
     }
+
+    const existingPromise = _favoritesInFlight.get(cacheKey);
+    if (existingPromise) {
+      return existingPromise;
+    }
+
+    const fetchPromise = (async (): Promise<FavoriteMovie[]> => {
+      try {
+        const response = await axiosInstance.get(endpoints.favorites.getAll(page, limit));
+        const payload = response.data;
+
+        const envelopeError = readEnvelopeError(payload);
+        if (envelopeError) {
+          throw new FavoritesServiceError(
+            envelopeError.message,
+            'unknown',
+            response.status
+          );
+        }
+
+        const raw = unwrapFavorites(payload);
+        if (raw.length === 0) {
+          _favoritesCache.set(cacheKey, { data: [], timestamp: Date.now() });
+          return [];
+        }
+
+        const mapped = raw.map(mapFavorite);
+        const hydrated = await hydrateMissingDetails(mapped);
+        _favoritesCache.set(cacheKey, { data: hydrated, timestamp: Date.now() });
+        return hydrated;
+      } catch (error) {
+        if (error instanceof FavoritesServiceError) throw error;
+        throw toServiceError(error);
+      } finally {
+        _favoritesInFlight.delete(cacheKey);
+      }
+    })();
+
+    _favoritesInFlight.set(cacheKey, fetchPromise);
+    return fetchPromise;
   },
 
   /**
-   * Adds a movie to the favorites.
-   *
-   * The backend toggles by **slug** and not by id, so the caller has to pass
-   * the slug.
+   * Adds a movie to the favorites with per-slug in-flight deduplication and
+   * anti-spam cooldown protection.
    *
    * @param movieData - The movie to add. It also holds the title and the
    *                    image used for the local snapshot.
@@ -741,37 +789,57 @@ const favoritesService = {
         alreadyExists: false
       };
     }
-    // The snapshot is saved right away, because the caller has the full title
-    // and image at this moment. Without it, the next time the favorites page
-    // opens the backend only returns the `movieId` (without the movie
-    // object), and the card would show "Untitled" plus a placeholder image.
-    rememberMovie(movieData as Record<string, unknown>);
-    try {
-      const response = await axiosInstance.post(endpoints.favorites.add(slug));
-      const result = readToggleResult(response.status, response.data);
-      if (result.success || result.alreadyExists) {
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(
-            new CustomEvent('favorites_changed', { detail: { slug, isFavorite: true } })
-          );
-        }
-      }
-      return result;
-    } catch (error) {
-      const serviceError = toServiceError(error);
+
+    const mutationKey = `add:${slug}`;
+    const existingMutation = _mutationInFlight.get(mutationKey);
+    if (existingMutation) {
+      return existingMutation;
+    }
+
+    const lastTime = _lastMutationAt.get(mutationKey) ?? 0;
+    if (Date.now() - lastTime < FAVORITE_MUTATION_COOLDOWN_MS) {
       return {
-        success: false,
-        message: serviceError.message,
-        alreadyExists: false
+        success: true,
+        message: 'Đã ghi nhận yêu cầu',
+        alreadyExists: true
       };
     }
+
+    rememberMovie(movieData as Record<string, unknown>);
+    _lastMutationAt.set(mutationKey, Date.now());
+
+    const mutationPromise = (async (): Promise<FavoriteOpResult> => {
+      try {
+        const response = await axiosInstance.post(endpoints.favorites.add(slug));
+        const result = readToggleResult(response.status, response.data);
+        if (result.success || result.alreadyExists) {
+          clearFavoritesCache();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('favorites_changed', { detail: { slug, isFavorite: true, movie: movieData } })
+            );
+          }
+        }
+        return result;
+      } catch (error) {
+        const serviceError = toServiceError(error);
+        return {
+          success: false,
+          message: serviceError.message,
+          alreadyExists: false
+        };
+      } finally {
+        _mutationInFlight.delete(mutationKey);
+      }
+    })();
+
+    _mutationInFlight.set(mutationKey, mutationPromise);
+    return mutationPromise;
   },
 
   /**
-   * Removes a movie from the favorites.
-   *
-   * The slug is preferred because it matches the toggle route, and the id is
-   * used as a fallback.
+   * Removes a movie from the favorites with per-slug in-flight deduplication and
+   * anti-spam cooldown protection.
    *
    * @param movieIdOrSlug - The movie id, used as a fallback when no slug is given.
    * @param slug - The movie slug, used for the request.
@@ -785,34 +853,55 @@ const favoritesService = {
         message: 'Thiếu định danh phim, không thể xóa yêu thích'
       };
     }
-    try {
-      const response = await axiosInstance.delete(endpoints.favorites.remove(target));
-      const result = readToggleResult(response.status, response.data);
-      // The removal worked, so the snapshot is cleared. This keeps the cache
-      // from keeping a movie that is no longer a favorite.
-      if (result.success) {
-        forgetMovie(target, movieIdOrSlug);
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(
-            new CustomEvent('favorites_changed', { detail: { slug: target, isFavorite: false } })
-          );
-        }
-      }
-      return result;
-    } catch (error) {
-      const serviceError = toServiceError(error);
+
+    const mutationKey = `remove:${target}`;
+    const existingMutation = _mutationInFlight.get(mutationKey);
+    if (existingMutation) {
+      return existingMutation;
+    }
+
+    const lastTime = _lastMutationAt.get(mutationKey) ?? 0;
+    if (Date.now() - lastTime < FAVORITE_MUTATION_COOLDOWN_MS) {
       return {
-        success: false,
-        message: serviceError.message
+        success: true,
+        message: 'Đã ghi nhận yêu cầu'
       };
     }
+
+    _lastMutationAt.set(mutationKey, Date.now());
+
+    const mutationPromise = (async (): Promise<FavoriteOpResult> => {
+      try {
+        const response = await axiosInstance.delete(endpoints.favorites.remove(target));
+        const result = readToggleResult(response.status, response.data);
+        if (result.success) {
+          clearFavoritesCache();
+          forgetMovie(target, movieIdOrSlug);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('favorites_changed', { detail: { slug: target, isFavorite: false } })
+            );
+          }
+        }
+        return result;
+      } catch (error) {
+        const serviceError = toServiceError(error);
+        return {
+          success: false,
+          message: serviceError.message
+        };
+      } finally {
+        _mutationInFlight.delete(mutationKey);
+      }
+    })();
+
+    _mutationInFlight.set(mutationKey, mutationPromise);
+    return mutationPromise;
   },
 
   /**
-   * Tells whether a movie is already a favorite.
-   *
-   * The list is the only source of truth (the backend has no `/check` route),
-   * so the list is loaded and the slug is compared.
+   * Tells whether a movie is already a favorite using cached list/slugs when
+   * available, falling back to a deduplicated `getFavorites(1, 50)` call.
    *
    * @param movieSlug - The slug of the movie to look for.
    * @returns `true` when the movie is a favorite, `false` otherwise.
@@ -820,7 +909,11 @@ const favoritesService = {
   checkFavoriteStatus: async (movieSlug: string): Promise<boolean> => {
     if (!movieSlug) return false;
     try {
-      const list = await favoritesService.getFavorites();
+      const cached50 = _favoritesCache.get('1:50');
+      if (cached50 && Date.now() - cached50.timestamp < FAVORITES_CACHE_TTL_MS) {
+        return cached50.data.some((item) => item.slug === movieSlug);
+      }
+      const list = await favoritesService.getFavorites(1, 50);
       return list.some((item) => item.slug === movieSlug);
     } catch {
       return false;

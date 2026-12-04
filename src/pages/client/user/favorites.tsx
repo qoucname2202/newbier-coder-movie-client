@@ -21,9 +21,9 @@ import {
   FaCompass
 } from 'react-icons/fa';
 import favoritesService, {
-  FavoritesServiceError,
   type FavoriteMovie
 } from '@/API/services/favoritesService';
+import { useFavoritesStore } from '@/stores/useFavoritesStore';
 import { formatYear } from '@/utils/taxonomy';
 import { useAuth } from '@/context/AuthContext';
 import { ToastContainer, toast } from 'react-toastify';
@@ -48,8 +48,13 @@ interface PageError {
 }
 
 export default function FavoritesPage({ inProfilePage = false }: { inProfilePage?: boolean }) {
-  const [favorites, setFavorites] = useState<FavoriteMovie[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const favorites = useFavoritesStore((s) => s.favorites);
+  const storeLoading = useFavoritesStore((s) => s.loading);
+  const initialized = useFavoritesStore((s) => s.initialized);
+  const fetchFavoritesStore = useFavoritesStore((s) => s.fetchFavorites);
+  const removeFavoriteStore = useFavoritesStore((s) => s.removeFavorite);
+
+  const [loading, setLoading] = useState<boolean>(() => !initialized);
   const [error, setError] = useState<PageError | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<FilterTab>('all');
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
@@ -67,6 +72,8 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
 
   useEffect(() => {
     isMountedRef.current = true;
+    // Clear any stale queued toast notifications before container mounts
+    toast.clearWaitingQueue();
     return () => {
       isMountedRef.current = false;
     };
@@ -83,59 +90,30 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Listen for global favorite changes
-  useEffect(() => {
-    const handleFavChange = (e: Event) => {
-      const customEvent = e as CustomEvent<{ slug: string; isFavorite: boolean }>;
-      if (!customEvent.detail) return;
-      const { slug, isFavorite } = customEvent.detail;
-      if (!isFavorite) {
-        setFavorites((prev) => prev.filter((m) => m.slug !== slug && m.id !== slug));
-      }
-    };
-    if (typeof window !== 'undefined') {
-      window.addEventListener('favorites_changed', handleFavChange);
-    }
-    return () => {
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('favorites_changed', handleFavChange);
-      }
-    };
-  }, []);
-
   /**
-   * Fetches favorite movies from GET /users/me/favorites
+   * Fetches favorite movies through the shared store (deduplicated).
    */
-  const fetchFavorites = useCallback(async (): Promise<boolean> => {
-    if (requestInFlightRef.current) return false;
+  const fetchFavorites = useCallback(async (forceRefresh = false): Promise<boolean> => {
+    if (requestInFlightRef.current && !forceRefresh) return false;
     requestInFlightRef.current = true;
 
-    setLoading(true);
+    if (favorites.length === 0 && !initialized) {
+      setLoading(true);
+    }
     setError(null);
 
     try {
-      const movies = await favoritesService.getFavorites(1, 50);
+      await fetchFavoritesStore(1, 50, forceRefresh);
       if (!isMountedRef.current) return false;
-
-      setFavorites(movies);
       setSelectedItems([]);
       setSelectMode(false);
       return true;
-    } catch (err) {
+    } catch {
       if (!isMountedRef.current) return false;
-
-      if (err instanceof FavoritesServiceError) {
-        setError({
-          requiresAuth: err.code === 'unauthenticated',
-          message: err.message
-        });
-      } else {
-        setError({
-          requiresAuth: false,
-          message: 'Có lỗi xảy ra khi tải danh sách yêu thích'
-        });
-      }
-      setFavorites([]);
+      setError({
+        requiresAuth: false,
+        message: 'Có lỗi xảy ra khi tải danh sách yêu thích'
+      });
       return false;
     } finally {
       requestInFlightRef.current = false;
@@ -143,13 +121,12 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
         setLoading(false);
       }
     }
-  }, []);
+  }, [favorites.length, initialized, fetchFavoritesStore]);
 
   useEffect(() => {
     if (authLoading) return;
     if (!isAuthenticated) {
       setLoading(false);
-      setFavorites([]);
       setError({
         requiresAuth: true,
         message: 'Bạn cần đăng nhập để xem danh sách phim yêu thích'
@@ -160,8 +137,12 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
       return;
     }
 
-    fetchFavorites();
-  }, [isAuthenticated, authLoading, inProfilePage, router, fetchFavorites]);
+    if (!initialized) {
+      fetchFavorites(false);
+    } else {
+      setLoading(false);
+    }
+  }, [isAuthenticated, authLoading, inProfilePage, router, initialized, fetchFavorites]);
 
   const handleRefresh = useCallback(async (): Promise<void> => {
     if (!isAuthenticated) {
@@ -176,26 +157,19 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
       return;
     }
 
-    if (requestInFlightRef.current) return;
+    if (requestInFlightRef.current || storeLoading) return;
     setRefreshing(true);
     try {
-      const ok = await fetchFavorites();
-      if (ok) {
-        toast.success('Đã làm mới danh sách yêu thích!', {
-          position: 'top-right',
-          autoClose: 2000,
-          theme: 'dark'
-        });
-      }
+      await fetchFavorites(true);
     } finally {
       if (isMountedRef.current) {
         setRefreshing(false);
       }
     }
-  }, [isAuthenticated, inProfilePage, router, fetchFavorites]);
+  }, [isAuthenticated, inProfilePage, router, storeLoading, fetchFavorites]);
 
   /**
-   * Removes one movie from favorites via DELETE /api/v1/movies/:slug/favorite
+   * Removes one movie from favorites via shared store without toast spam.
    */
   const handleRemoveFavorite = useCallback(
     async (movie: FavoriteMovie, e?: MouseEvent): Promise<void> => {
@@ -204,42 +178,19 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
         e.stopPropagation();
       }
 
-      // Optimistic update
       const targetSlug = movie.slug || movie.id;
-      setFavorites((prev) => prev.filter((m) => m.id !== movie.id && m.slug !== movie.slug));
+      if (!targetSlug) return;
 
       try {
         setIsDeleting(true);
-        const result = await favoritesService.removeFromFavorites(movie.id, movie.slug);
-        if (result.success) {
-          toast.success(`Đã xóa "${movie.title}" khỏi danh sách yêu thích`, {
-            position: 'top-right',
-            autoClose: 2500,
-            theme: 'dark'
-          });
-        } else {
-          // Re-fetch on failure to restore state
-          await fetchFavorites();
-          toast.error(result.message || 'Không thể xóa phim khỏi danh sách yêu thích', {
-            position: 'top-right',
-            autoClose: 3000,
-            theme: 'dark'
-          });
-        }
-      } catch {
-        await fetchFavorites();
-        toast.error('Có lỗi xảy ra khi kết nối máy chủ', {
-          position: 'top-right',
-          autoClose: 3000,
-          theme: 'dark'
-        });
+        await removeFavoriteStore(targetSlug);
       } finally {
         if (isMountedRef.current) {
           setIsDeleting(false);
         }
       }
     },
-    [fetchFavorites]
+    [removeFavoriteStore]
   );
 
   const toggleSelectMode = (): void => {
@@ -286,7 +237,6 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
 
       for (const movieId of selectedItems) {
         const movie = favorites.find((m) => m.id === movieId);
-        const target = movie?.slug || movieId;
         try {
           const result = await favoritesService.removeFromFavorites(movieId, movie?.slug);
           if (result.success) successCount++;
@@ -296,7 +246,7 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
         }
       }
 
-      await fetchFavorites();
+      await fetchFavorites(true);
 
       if (successCount > 0 && errorCount === 0) {
         toast.success(`Đã xóa ${successCount} phim khỏi danh sách yêu thích!`, { theme: 'dark' });

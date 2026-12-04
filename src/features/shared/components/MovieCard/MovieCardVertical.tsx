@@ -408,8 +408,9 @@ const MovieCardVertical: React.FC<MovieCardVerticalProps> = ({
   const [isImageLoaded, setIsImageLoaded] = useState<boolean>(false);
 
   // Reactive Favorite state synchronized with backend API
-  const isBookmarked = useFavoritesStore((state) => state.isFavorite(slug));
+  const isBookmarked = useFavoritesStore((state) => Boolean(slug) && state.favoriteSlugs.includes(slug));
   const toggleFavoriteStore = useFavoritesStore((state) => state.toggleFavorite);
+  const isSlugBusy = useFavoritesStore((state) => state.isSlugBusy);
   const [bookmarkLoading, setBookmarkLoading] = useState<boolean>(false);
 
   // Watch progress bar detection
@@ -441,7 +442,7 @@ const MovieCardVertical: React.FC<MovieCardVerticalProps> = ({
   const handleToggleBookmark = async (e: MouseEvent<HTMLButtonElement>): Promise<void> => {
     e.preventDefault();
     e.stopPropagation();
-    if (bookmarkLoading || !slug) return;
+    if (bookmarkLoading || !slug || isSlugBusy(slug)) return;
 
     setBookmarkLoading(true);
     try {
@@ -497,6 +498,9 @@ const MovieCardVertical: React.FC<MovieCardVerticalProps> = ({
             type="button"
             className={styles.favoriteBtn}
             onClick={handleToggleBookmark}
+            disabled={bookmarkLoading}
+            aria-busy={bookmarkLoading}
+            aria-pressed={isBookmarked}
             aria-label={isBookmarked ? 'Bỏ thích phim này' : 'Yêu thích phim này'}
             title={isBookmarked ? 'Đã yêu thích' : 'Yêu thích'}
           >
