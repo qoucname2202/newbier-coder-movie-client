@@ -108,16 +108,24 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
 
           const isCurrent = globalIdx === currentIndex;
 
+          const rawName = (ep.name || '').trim();
+          const isPlaceholder = /^[?.…\s]+$/.test(rawName) || rawName.toLowerCase() === 'full';
+          const displayLabel = isPlaceholder
+            ? 'Tập Full'
+            : rawName
+              ? (rawName.startsWith('Tập') ? rawName : `Tập ${rawName}`)
+              : `Tập ${globalIdx + 1}`;
+
           return (
             <button
               key={ep.slug || ep._id || globalIdx}
               type="button"
               className={`${styles.epBtn} ${isCurrent ? styles.epBtnActive : ''}`}
               onClick={() => onSelectEpisode && onSelectEpisode(globalIdx)}
-              title={`Xem ${ep.name || `Tập ${globalIdx + 1}`}`}
+              title={`Xem ${displayLabel}`}
             >
               <span className={styles.epLabel}>
-                {ep.name ? (ep.name.startsWith('Tập') ? ep.name : `Tập ${ep.name}`) : `Tập ${globalIdx + 1}`}
+                {displayLabel}
               </span>
               {isCurrent && <span className={styles.epSub}>Đang phát</span>}
             </button>

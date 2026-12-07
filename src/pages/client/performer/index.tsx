@@ -8,20 +8,18 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { FaSearch, FaUserCircle } from 'react-icons/fa';
 import Skeleton from '@/features/shared/components/UI/Skeleton';
-import { TMDB_CONFIG } from '@/config/systemConfig';
-
-interface TMDBPerson {
-  id: number;
-  name: string;
-  profile_path?: string | null;
-  known_for_department?: string;
-  known_for?: Array<{ title?: string; name?: string }>;
-}
+import actorService, {
+  UNKNOWN_ACTOR_AVATAR,
+  resolveActorAvatar,
+  type ActorDetailData
+} from '@/API/services/actorService';
 
 export default function PerformerListPage(): ReactElement {
-  const [performers, setPerformers] = useState<TMDBPerson[]>([]);
+  const [performers, setPerformers] = useState<ActorDetailData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
 
   useEffect(() => {
     let isSubscribed = true;
@@ -29,12 +27,11 @@ export default function PerformerListPage(): ReactElement {
     const fetchPerformers = async (): Promise<void> => {
       setLoading(true);
       try {
-        const endpoint = searchTerm.trim()
-          ? `${TMDB_CONFIG.baseUrl}/search/person?api_key=${TMDB_CONFIG.apiKey}&query=${encodeURIComponent(searchTerm.trim())}&language=vi-VN`
-          : `${TMDB_CONFIG.baseUrl}/person/popular?api_key=${TMDB_CONFIG.apiKey}&language=vi-VN&page=1`;
-
-        const res = (await fetch(endpoint).then((r) => r.json()).catch(() => null)) as { results?: TMDBPerson[] } | null;
-        if (isSubscribed && res?.results) setPerformers(res.results);
+        const result = await actorService.getActorsList(page, 20, searchTerm);
+        if (isSubscribed) {
+          setPerformers(result.data);
+          setTotalPages(result.totalPages);
+        }
       } catch {
         if (isSubscribed) setPerformers([]);
       } finally {
@@ -42,14 +39,17 @@ export default function PerformerListPage(): ReactElement {
       }
     };
 
-    const timer = setTimeout(fetchPerformers, searchTerm ? 400 : 0);
+    const timer = setTimeout(fetchPerformers, searchTerm ? 350 : 0);
     return () => {
       isSubscribed = false;
       clearTimeout(timer);
     };
-  }, [searchTerm]);
+  }, [page, searchTerm]);
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>): void => setSearchTerm(e.target.value);
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    setSearchTerm(e.target.value);
+    setPage(1);
+  };
 
   return (
     <>
@@ -91,34 +91,64 @@ export default function PerformerListPage(): ReactElement {
             ))}
           </div>
         ) : performers.length > 0 ? (
-          <div className="row g-3 g-lg-4">
-            {performers.map((person) => {
-              const photo = TMDB_CONFIG.getImageUrl(person.profile_path, 'w500', '/img/user-avatar.png');
-              const knownFor = person.known_for?.map((k) => k.title || k.name).filter(Boolean).slice(0, 2).join(', ');
-              return (
-                <div key={person.id} className="col-6 col-sm-4 col-md-3 col-lg-2">
-                  <Link href={`/performer/${person.id}`} className="text-decoration-none">
-                    <div className="card bg-dark border-0 rounded-3 overflow-hidden text-center p-3 performer-card h-100">
-                      <div className="avatar-wrapper mx-auto mb-2">
-                        <img
-                          src={photo}
-                          alt={person.name}
-                          className="rounded-circle avatar-img"
-                          onError={(e) => { (e.target as HTMLImageElement).src = '/img/user-avatar.png'; }}
-                        />
+          <>
+            <div className="row g-3 g-lg-4">
+              {performers.map((person) => {
+                const photo = resolveActorAvatar(person.profileImage);
+                const actorHref = `/performer/${encodeURIComponent(person.slug || person.id)}`;
+                return (
+                  <div key={person.id} className="col-6 col-sm-4 col-md-3 col-lg-2">
+                    <Link href={actorHref} className="text-decoration-none">
+                      <div className="card bg-dark border-0 rounded-3 overflow-hidden text-center p-3 performer-card h-100">
+                        <div className="avatar-wrapper mx-auto mb-2">
+                          <img
+                            src={photo}
+                            alt={person.name}
+                            className="rounded-circle avatar-img"
+                            onError={(e) => {
+                              const img = e.currentTarget as HTMLImageElement;
+                              img.onerror = null;
+                              img.src = UNKNOWN_ACTOR_AVATAR;
+                            }}
+                          />
+                        </div>
+                        <h6 className="text-white text-truncate m-0 fw-semibold" style={{ fontSize: '0.9rem' }} title={person.name}>
+                          {person.name}
+                        </h6>
+                        <p className="text-secondary small text-truncate m-0 mt-1" style={{ fontSize: '0.75rem' }}>
+                          {person.knownFor || person.nationality || (person.movieCount ? `${person.movieCount} phim` : 'Diễn viên')}
+                        </p>
                       </div>
-                      <h6 className="text-white text-truncate m-0 fw-semibold" style={{ fontSize: '0.9rem' }} title={person.name}>
-                        {person.name}
-                      </h6>
-                      <p className="text-secondary small text-truncate m-0 mt-1" style={{ fontSize: '0.75rem' }}>
-                        {knownFor || (person.known_for_department === 'Acting' ? 'Diễn viên' : person.known_for_department || 'Điện ảnh')}
-                      </p>
-                    </div>
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="d-flex justify-content-center align-items-center gap-2 mt-4">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Trang trước
+                </button>
+                <span className="text-secondary small">
+                  Trang {page} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Trang sau
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="text-center py-5 text-secondary">
             <FaUserCircle className="fs-1 mb-3 text-secondary text-opacity-50" />

@@ -102,7 +102,11 @@ export const endpoints = {
     find: () => route('moviesSearch')
   },
   actors: {
-    getDetail: (slug: string) => route('actorsDetail', slug)
+    getAll: (page = 1, limit = 20, search?: string) =>
+      buildUrl(route('actorsList'), { page, limit, ...(search ? { search } : {}) }),
+    getDetail: (slug: string) => route('actorsDetail', slug),
+    getMovies: (slug: string, page = 1, limit = 20) =>
+      buildUrl(route('actorsMovies', slug), { page, limit })
   },
   admin: {
     movies: {

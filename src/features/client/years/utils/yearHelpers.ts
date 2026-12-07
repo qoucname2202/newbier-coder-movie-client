@@ -118,6 +118,50 @@ export function parseMovieYearNumber(rawYear: string | number | null | undefined
 }
 
 /**
+ * Maps backend language enum codes (`SUBBED`, `DUBBED`, `VOICEOVER`) to readable Vietnamese labels.
+ *
+ * @param dto - Movie DTO returned by `/years/:year/movies`.
+ * @returns Human-readable language label.
+ */
+function resolveLanguageLabel(dto: YearMovieDto): string {
+  const raw = String(dto.language || dto.lang || '').trim();
+  const upper = raw.toUpperCase();
+  if (upper === 'SUBBED' || upper === 'VIETSUB') return 'Vietsub';
+  if (upper === 'DUBBED' || upper === 'LONG_TIENG') return 'Lồng tiếng';
+  if (upper === 'VOICEOVER' || upper === 'THUYET_MINH') return 'Thuyết minh';
+  return raw || 'Vietsub';
+}
+
+/**
+ * Resolves formatted episode badge text from structured `episodes` or legacy `episodeCurrent`.
+ *
+ * @param dto - Movie DTO returned by `/years/:year/movies`.
+ * @returns Episode label or null.
+ */
+function resolveEpisodeLabel(dto: YearMovieDto): string | null {
+  if (dto.episodeCurrent && dto.episodeCurrent.trim()) {
+    return dto.episodeCurrent.trim();
+  }
+  const ep = dto.episodes;
+  if (!ep) return null;
+
+  const current = ep.current;
+  const total = ep.total;
+  if (dto.type === 'single' || Number(total) === 1) {
+    return 'Full';
+  }
+  if (current !== undefined && current !== null && total !== undefined && total !== null) {
+    return dto.status === 'completed'
+      ? `Hoàn tất (${current}/${total})`
+      : `Tập ${current}/${total}`;
+  }
+  if (current !== undefined && current !== null) {
+    return `Tập ${current}`;
+  }
+  return null;
+}
+
+/**
  * Maps a raw `YearMovieDto` from `GET /api/v1/years/:year/movies` into `YearMovieItem`
  * compatible with `FormatMovieCard` and `TrailerModal`.
  *
@@ -128,6 +172,14 @@ export function mapYearMovieDtoToItem(dto: YearMovieDto): YearMovieItem {
   const slug = String(dto.slug || dto.id || dto._id || '').trim();
   const id = String(dto.id || dto._id || slug);
   const parsedYear = parseMovieYearNumber(dto.year);
+  const resolvedCategories =
+    Array.isArray(dto.categories) && dto.categories.length > 0 ? dto.categories : dto.category;
+  const resolvedCountries =
+    Array.isArray(dto.countries) && dto.countries.length > 0 ? dto.countries : dto.country;
+  const formattedDuration =
+    typeof dto.durationMinutes === 'number' && dto.durationMinutes > 0
+      ? `${dto.durationMinutes} phút`
+      : dto.duration ?? dto.time ?? null;
 
   return {
     id,
@@ -135,23 +187,23 @@ export function mapYearMovieDtoToItem(dto: YearMovieDto): YearMovieItem {
     name: dto.name || 'Phim mới',
     originName: dto.originName || '',
     trailerUrl: resolveTrailerUrlFromDto(dto),
-    posterUrl: dto.posterUrl || '',
-    thumbUrl: dto.thumbUrl || '',
+    posterUrl: dto.poster || dto.posterUrl || '',
+    thumbUrl: dto.thumbnail || dto.thumbUrl || dto.poster || dto.posterUrl || '',
     quality: dto.quality || 'HD',
-    lang: dto.lang || 'Vietsub',
-    episodeCurrent: dto.episodeCurrent ?? null,
+    lang: resolveLanguageLabel(dto),
+    episodeCurrent: resolveEpisodeLabel(dto),
     status: dto.status ?? null,
     year: parsedYear,
-    duration: dto.duration ?? dto.time ?? null,
-    time: dto.time ?? undefined,
+    duration: formattedDuration,
+    time: typeof formattedDuration === 'string' ? formattedDuration : dto.time ?? undefined,
     type: dto.type ?? undefined,
     vote_average: dto.vote_average ?? null,
     rating: dto.rating ?? null,
     view: dto.view ?? 0,
     isCinemaMovie: dto.isCinemaMovie ?? false,
     releaseDate: dto.releaseDate ?? null,
-    category: normalizeCategoryRefs(dto.category),
-    country: Array.isArray(dto.country) ? dto.country : [],
+    category: normalizeCategoryRefs(resolvedCategories),
+    country: Array.isArray(resolvedCountries) ? resolvedCountries : [],
   };
 }
 
