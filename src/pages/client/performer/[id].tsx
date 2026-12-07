@@ -65,8 +65,8 @@ export default function ActorDetailPage() {
           if (!isMounted) return;
           setActor(actorData);
 
-          // 2. Fetch filmography of this actor
-          const filmography = await actorService.getActorFilmography(actorData.name || slug);
+          // 2. Fetch filmography of this actor via GET /api/v1/actors/:slug/movies
+          const filmography = await actorService.getActorFilmography(actorData.slug || slug, actorData.name);
           if (isMounted) {
             setMovies(filmography);
             setLoading(false);
@@ -87,7 +87,7 @@ export default function ActorDetailPage() {
           biography: 'Thông tin về diễn viên đang được cập nhật.'
         });
 
-        const filmography = await actorService.getActorFilmography(slug.replace(/-/g, ' '));
+        const filmography = await actorService.getActorFilmography(slug, slug.replace(/-/g, ' '));
         if (isMounted) {
           setMovies(filmography);
           setLoading(false);

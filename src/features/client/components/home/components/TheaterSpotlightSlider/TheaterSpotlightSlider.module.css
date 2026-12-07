@@ -1,0 +1,331 @@
+/* ==========================================================================
+   TheaterSpotlightSlider.module.css
+   Widescreen Backdrop + Overlapping Vertical Poster Inset Slider
+   ========================================================================== */
+
+.sectionWrapper {
+  position: relative;
+  width: 100%;
+  margin: 1.75rem 0 2.5rem 0;
+}
+
+.rowHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.categoryName {
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.moreLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  text-decoration: none;
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.moreLink:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* --------------------------------------------------------------------------
+   SLIDER VIEWPORT & NAVIGATION
+   -------------------------------------------------------------------------- */
+.sliderViewport {
+  position: relative;
+}
+
+.sliderTrack {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 4px 2px 8px;
+  scrollbar-width: none;
+}
+
+.sliderTrack::-webkit-scrollbar {
+  display: none;
+}
+
+.navBtn {
+  position: absolute;
+  top: 74px;
+  z-index: 6;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+}
+
+.navBtn:hover:not(:disabled) {
+  background: #e50914;
+  border-color: #e50914;
+  transform: scale(1.06);
+}
+
+.navBtn:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.navPrev {
+  left: -10px;
+}
+
+.navNext {
+  right: -10px;
+}
+
+@media (max-width: 767px) {
+  .navBtn {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   WIDESCREEN CARD + OVERLAPPING VERTICAL POSTER INSET
+   -------------------------------------------------------------------------- */
+.slideCard {
+  flex: 0 0 344px;
+  width: 344px;
+  max-width: 344px;
+  min-width: 0;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 991px) {
+  .slideCard {
+    flex: 0 0 300px;
+    width: 300px;
+    max-width: 300px;
+  }
+}
+
+@media (max-width: 575px) {
+  .slideCard {
+    flex: 0 0 272px;
+    width: 272px;
+    max-width: 272px;
+  }
+}
+
+.backdropLink {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 194px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 991px) {
+  .backdropLink {
+    height: 169px;
+  }
+}
+
+@media (max-width: 575px) {
+  .backdropLink {
+    height: 153px;
+  }
+}
+
+.backdropImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.slideCard:hover .backdropImg {
+  transform: scale(1.04);
+}
+
+.backdropFade {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 55%;
+  background: linear-gradient(0deg, rgba(9, 13, 22, 0.85) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.pinGroup {
+  position: absolute;
+  bottom: 8px;
+  left: 98px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pinBadge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #ffffff;
+  padding: 2px 7px;
+  border-radius: 4px;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.pinSub {
+  background: rgba(51, 65, 85, 0.92);
+}
+
+.pinVoice {
+  background: rgba(22, 163, 74, 0.92);
+}
+
+.pinDub {
+  background: rgba(79, 70, 229, 0.92);
+}
+
+/* Bottom Inset Row */
+.cardBottomRow {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0 8px 4px 12px;
+  min-width: 0;
+  width: 100%;
+}
+
+.insetPosterLink {
+  flex: 0 0 74px;
+  width: 74px;
+  height: 110px;
+  margin-top: -54px;
+  position: relative;
+  z-index: 3;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #090d16;
+  background: #1e293b;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.75);
+  transition: transform 0.25s ease;
+}
+
+.slideCard:hover .insetPosterLink {
+  transform: translateY(-3px);
+}
+
+.insetPosterImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.infoCol {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  padding-top: 8px;
+}
+
+.movieTitle {
+  margin: 0 0 2px 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.movieTitle a {
+  display: block;
+  color: #f8fafc;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.movieTitle a:hover {
+  color: #fbbf24;
+}
+
+.aliasTitle {
+  margin: 0 0 6px 0;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.infoLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: #cbd5e1;
+}
+
+.tagStrong {
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+/* Skeleton */
+.skeletonTrack {
+  display: flex;
+  gap: 1rem;
+  overflow: hidden;
+}
+
+.skeletonCard {
+  flex: 0 0 344px;
+}

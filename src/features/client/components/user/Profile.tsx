@@ -856,7 +856,7 @@ const ProfilePage: React.FC = () => {
                         <span>{m.type === 'series' ? 'Phim Bộ' : 'Phim Lẻ'}</span>
                       </div>
                       <div className={styles.cardActions}>
-                        <Link href={`/movie/${m.slug || m.id}`} className={styles.cardBtnWatch}>
+                        <Link href={`/movie/${encodeURIComponent(String(m.slug || m.id || ''))}/watch`} className={styles.cardBtnWatch}>
                           <FaPlay size={10} />
                           <span>Xem Phim</span>
                         </Link>
@@ -934,7 +934,7 @@ const ProfilePage: React.FC = () => {
                         <span>{m.type === 'series' ? 'Phim Bộ' : 'Phim Lẻ'}</span>
                       </div>
                       <div className={styles.cardActions}>
-                        <Link href={`/movie/${m.slug || m.id}`} className={styles.cardBtnWatch}>
+                        <Link href={`/movie/${encodeURIComponent(String(m.slug || m.id || ''))}/watch`} className={styles.cardBtnWatch}>
                           <FaPlay size={10} />
                           <span>Xem Ngay</span>
                         </Link>
@@ -1024,7 +1024,7 @@ const ProfilePage: React.FC = () => {
                         <span>{m.epName ? `Đang xem: ${m.epName}` : 'Đã xem gần đây'}</span>
                       </div>
                       <div className={styles.cardActions}>
-                        <Link href={`/movie/${m.slug || m.id}`} className={styles.cardBtnWatch}>
+                        <Link href={`/movie/${encodeURIComponent(String(m.slug || m.id || ''))}/watch`} className={styles.cardBtnWatch}>
                           <FaPlay size={10} />
                           <span>Tiếp Tục Xem</span>
                         </Link>

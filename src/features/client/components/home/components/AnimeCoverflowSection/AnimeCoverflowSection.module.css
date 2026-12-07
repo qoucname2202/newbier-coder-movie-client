@@ -1,0 +1,649 @@
+/* AnimeCoverflowSection.module.css */
+
+.section {
+  position: relative;
+  width: 100%;
+  padding: 24px 0 20px;
+  overflow: visible;
+  z-index: 15;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  padding: 0 4px;
+}
+
+.titleLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffffff;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.titleLink:hover {
+  color: #facc15;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.3vw, 1.7rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.titleChevron {
+  width: 18px;
+  height: 18px;
+  opacity: 0.75;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.titleLink:hover .titleChevron {
+  transform: translateX(3px);
+  opacity: 1;
+}
+
+.viewAllLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.viewAllLink:hover {
+  color: #ffffff;
+}
+
+/* 3D Coverflow Stage */
+.stageWrapper {
+  position: relative;
+  width: 100%;
+  min-height: 430px;
+  perspective: 1400px;
+  overflow-x: clip;
+  overflow-y: visible;
+  padding: 40px 0 115px;
+  user-select: none;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  height: 295px;
+  transform-style: flat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.navBtn {
+  position: absolute;
+  top: 185px;
+  transform: translateY(-50%);
+  z-index: 45;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 18, 25, 0.82);
+  backdrop-filter: blur(10px);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+.navBtn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.4);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.navBtnPrev {
+  left: 12px;
+}
+
+.navBtnNext {
+  right: 12px;
+}
+
+/* Individual 3D Slide */
+.slide {
+  position: absolute;
+  width: 370px;
+  transition:
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.5s ease;
+  transform-style: flat;
+  will-change: transform, opacity;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.slideHovered {
+  transform-style: flat;
+  will-change: auto;
+}
+
+.card {
+  position: relative;
+  border-radius: 14px;
+  background: #0b0d12;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.slideActive .card {
+  border-color: rgba(216, 200, 154, 0.42);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.82);
+}
+
+.cardLink {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.backdropBox {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0b0d12;
+}
+
+.backdropImg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s ease;
+}
+
+.card:hover .backdropImg {
+  transform: scale(1.03);
+}
+
+.backdropBlurLayer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  mask-image: linear-gradient(transparent 55%, rgba(0, 0, 0, 0.4) 78%, black 100%);
+  -webkit-mask-image: linear-gradient(transparent 55%, rgba(0, 0, 0, 0.4) 78%, black 100%);
+}
+
+.backdropBlurImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.06);
+  filter: blur(16px);
+}
+
+.backdropGradient {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 46%;
+  z-index: 3;
+  background: linear-gradient(to top, #0b0d12 10%, rgba(11, 13, 18, 0.25) 68%, transparent);
+}
+
+/* Overlapping Poster + Text */
+.cardContent {
+  position: relative;
+  z-index: 10;
+  margin-top: -66px;
+  padding: 0 14px 14px 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  min-width: 0;
+}
+
+.posterFrame {
+  position: relative;
+  width: 92px;
+  aspect-ratio: 2 / 3;
+  flex-shrink: 0;
+  border-radius: 7px;
+  padding: 1.5px;
+  background: linear-gradient(to bottom, #e4d4a6, #c4a15a, #8f6f32);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65), 0 0 10px rgba(196, 165, 116, 0.4);
+}
+
+.posterInner {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 5.5px;
+  background: #171717;
+}
+
+.posterImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cardMeta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: 2px;
+}
+
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.pillBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 30px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(4px);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardOrigin {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardSubMeta {
+  margin-top: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.ageTag {
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+/* Floating Hover Preview Card (Anchored INSIDE .slide, fits within 370px width so neighbors stay hoverable) */
+.hoverCard {
+  position: absolute;
+  top: -28px;
+  left: 3px;
+  width: 364px;
+  z-index: 120;
+  border-radius: 16px;
+  background: #131722;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  pointer-events: auto;
+  animation: hoverPopCrisp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.hoverCardAlignLeft {
+  left: 0;
+}
+
+.hoverCardAlignRight {
+  left: auto;
+  right: 0;
+}
+
+@keyframes hoverPopCrisp {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hoverMedia {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0b0d12;
+}
+
+.hoverImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hoverMediaGradient {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 36%;
+  background: linear-gradient(
+    to top,
+    #131722 0%,
+    rgba(19, 23, 34, 0.32) 55%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.hoverImdbBadge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #f5c518;
+  color: #0b0d12;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.hoverEpBadge {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 3;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(11, 13, 18, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.hoverBody {
+  padding: 12px 18px 16px;
+}
+
+.hoverTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hoverOrigin {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.52);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hoverActions {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.watchNowBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 20px;
+  border-radius: 9999px;
+  background: #22c55e;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(34, 197, 94, 0.35);
+  transition: background-color 0.2s ease, transform 0.15s ease;
+  white-space: nowrap;
+}
+
+.watchNowBtn:hover {
+  background: #16a34a;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.circleActionBtn {
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.circleActionBtn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+.circleActionActive {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: #22c55e;
+  color: #4ade80;
+}
+
+.circleActionHeartActive {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: #ef4444;
+  color: #f87171;
+}
+
+.detailPushRight {
+  margin-left: auto;
+}
+
+.hoverMetaRow {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hoverMetaPills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.ratingPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+.ageHoverPill {
+  border-radius: 4px;
+  border: 1px solid rgba(239, 68, 68, 0.6);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  padding: 1px 6px;
+  font-weight: 700;
+}
+
+.qualityHoverPill {
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  padding: 1px 6px;
+  font-weight: 700;
+}
+
+.tmdbHoverPill {
+  border-radius: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  padding: 1px 6px;
+  font-weight: 700;
+}
+
+.episodeStatusText {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
+  white-space: nowrap;
+}
+
+.hoverGenres {
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.58);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Skeleton */
+.skeletonTrack {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  overflow: hidden;
+  padding: 16px 0;
+}
+
+.skeletonCard {
+  width: 340px;
+  height: 270px;
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1024px) {
+  .stage {
+    height: 280px;
+  }
+
+  .slide {
+    width: 310px;
+  }
+
+  .posterFrame {
+    width: 78px;
+  }
+
+  .cardContent {
+    margin-top: -54px;
+  }
+}
+
+@media (max-width: 640px) {
+  .stageWrapper {
+    min-height: 250px;
+    padding: 14px 0 18px;
+  }
+
+  .stage {
+    height: 245px;
+  }
+
+  .slide {
+    width: 268px;
+  }
+
+  .posterFrame {
+    width: 68px;
+  }
+
+  .cardContent {
+    margin-top: -46px;
+    padding: 0 10px 10px 12px;
+    gap: 10px;
+  }
+
+  .navBtn {
+    width: 36px;
+    height: 36px;
+  }
+}

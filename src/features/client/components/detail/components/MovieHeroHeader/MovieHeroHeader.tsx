@@ -152,7 +152,10 @@ export const MovieHeroHeader: React.FC<MovieHeroHeaderProps> = ({
 
   const latestEp = firstServer[totalEpisodesCount - 1];
   const latestEpSlug = latestEp?.slug || firstEpSlug;
-  const latestEpName: string = latestEp?.name || (totalEpisodesCount > 0 ? String(totalEpisodesCount) : '1');
+  const rawLatestName = (latestEp?.name || '').trim();
+  const latestEpName: string = !isSeries || /^[?.…\s]+$/.test(rawLatestName) || rawLatestName.toLowerCase() === 'full'
+    ? 'Full'
+    : (rawLatestName || (totalEpisodesCount > 0 ? String(totalEpisodesCount) : '1'));
 
   // URL routes
   const watchFirstUrl = `/movie/${movie.slug}/watch?ep=${encodeURIComponent(firstEpSlug)}`;

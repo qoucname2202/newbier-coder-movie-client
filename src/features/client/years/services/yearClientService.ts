@@ -324,15 +324,30 @@ export class YearClientService implements IYearClientService {
       .filter((movie) => Boolean(movie.slug || movie.id));
 
     const sortedMovies = sortYearMovies(normalizedMovies, validated.sort);
+    const pagination = payload.responseData.pagination;
+    const currentPage = pagination?.page ?? payload.responseData.page ?? validated.page;
+    const currentLimit = pagination?.limit ?? payload.responseData.limit ?? validated.limit;
+    const totalItems =
+      pagination?.totalItems ?? payload.responseData.total ?? sortedMovies.length;
+    const totalPages = Math.max(
+      pagination?.totalPages ?? payload.responseData.totalPages ?? 1,
+      1
+    );
 
     return {
       data: sortedMovies,
-      total: payload.responseData.total,
-      page: payload.responseData.page || validated.page,
-      limit: payload.responseData.limit || validated.limit,
-      totalPages: Math.max(payload.responseData.totalPages || 1, 1),
-      hasNext: Boolean(payload.responseData.hasNext),
-      hasPrevious: Boolean(payload.responseData.hasPrevious),
+      total: totalItems,
+      page: currentPage,
+      limit: currentLimit,
+      totalPages,
+      hasNext:
+        typeof payload.responseData.hasNext === 'boolean'
+          ? payload.responseData.hasNext
+          : currentPage < totalPages,
+      hasPrevious:
+        typeof payload.responseData.hasPrevious === 'boolean'
+          ? payload.responseData.hasPrevious
+          : currentPage > 1,
     };
   }
 

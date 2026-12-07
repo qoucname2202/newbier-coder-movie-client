@@ -20,6 +20,13 @@ import {
   TrendingRadarSection,
   useHomeData
 } from '@/features/home';
+import TheaterSpotlightSlider, {
+  type TheaterMovie
+} from '@/features/client/components/home/components/TheaterSpotlightSlider/TheaterSpotlightSlider';
+import CinemaShowcaseSection, {
+  type CinemaShowcaseMovie
+} from '@/features/client/components/home/components/CinemaShowcaseSection/CinemaShowcaseSection';
+import AnimeCoverflowSection from '@/features/client/components/home/components/AnimeCoverflowSection/AnimeCoverflowSection';
 import { TrailerModal } from '@/features/movie-detail';
 import type { TrailerMovie as DetailTrailerMovie } from '@/features/client/components/detail/components/TrailerModal';
 import { hasValidTrailer } from '@/utils/trailer';
@@ -259,6 +266,55 @@ export default function Home({ initialSnapshot }: HomeProps): ReactElement {
       case 'recommended':
         content = <TopRecommendedSection movies={topMovies} cardSize={config.cardSize} loading={effectiveLoading} onPlayTrailer={handlePlayTrailer} />;
         break;
+      case 'theater_spotlight': {
+        const pool = [...(featuredMovies || []), ...(topMovies || []), ...(latestMovies || [])] as unknown as TheaterMovie[];
+        const seenSlugs = new Set<string>();
+        const uniquePool = pool.filter((m) => {
+          const s = String(m.slug || m._id || m.id || '');
+          if (!s || seenSlugs.has(s)) return false;
+          seenSlugs.add(s);
+          return true;
+        });
+        const cinemaOnly = uniquePool.filter(
+          (m) => Boolean((m as Record<string, unknown>).isCinemaMovie) || m.type === 'single'
+        );
+        const theaterMovies = cinemaOnly.length >= 4 ? cinemaOnly : uniquePool;
+        content = (
+          <TheaterSpotlightSlider
+            title={config.title}
+            viewAllHref={config.viewAllHref}
+            movies={theaterMovies}
+            loading={effectiveLoading}
+          />
+        );
+        break;
+      }
+      case 'cinema_showcase': {
+        const pool = [...(featuredMovies || []), ...(topMovies || []), ...(latestMovies || [])] as unknown as CinemaShowcaseMovie[];
+        const seenSlugs = new Set<string>();
+        const uniquePool = pool.filter((m) => {
+          const s = String(m.slug || m._id || m.id || '');
+          if (!s || seenSlugs.has(s)) return false;
+          seenSlugs.add(s);
+          return true;
+        });
+        const prioritized = [
+          ...uniquePool.filter(
+            (m) => Boolean(m.isCinemaMovie || m.chieurap) || m.type === 'single'
+          ),
+          ...uniquePool.filter(
+            (m) => !Boolean(m.isCinemaMovie || m.chieurap) && m.type !== 'single'
+          )
+        ];
+        content = (
+          <CinemaShowcaseSection
+            movies={prioritized}
+            loading={effectiveLoading}
+            exploreHref={config.viewAllHref || '/browse/movies'}
+          />
+        );
+        break;
+      }
       case 'top10':
         content = <TrendingTop10Section movies={mostViewedMovies} cardSize={config.cardSize} badge={config.badge} loading={effectiveLoading} onPlayTrailer={handlePlayTrailer} />;
         break;
@@ -267,6 +323,15 @@ export default function Home({ initialSnapshot }: HomeProps): ReactElement {
         break;
       case 'big_slide':
         content = <BigSlideBanner title={config.title} badge={config.badge} viewAllHref={config.viewAllHref} autoPlayInterval={config.autoPlayInterval} movies={animeSpotlightMovies} loading={effectiveLoading} onPlayTrailer={handlePlayTrailer} />;
+        break;
+      case 'anime_coverflow':
+        content = (
+          <AnimeCoverflowSection
+            title={config.title}
+            viewAllHref={config.viewAllHref}
+            load={config.load}
+          />
+        );
         break;
       case 'animation':
         content = <AnimationMoviesSection cardSize={config.cardSize} title={config.title} badge={config.badge} viewAllHref={config.viewAllHref} load={config.load} onPlayTrailer={handlePlayTrailer} />;

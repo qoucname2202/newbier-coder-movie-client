@@ -42,6 +42,9 @@ export const HOME_I18N = {
     chineseRailBadge: 'C-DRAMA',
     bigSlideTitle: 'Tiêu Điểm Anime',
     bigSlideBadge: 'ANIME SPOTLIGHT',
+    animeCoverflowTitle: 'Anime & Hoạt Hình Nổi Bật',
+    theaterSpotlightTitle: 'Mãn Nhãn với Phim Chiếu Rạp',
+    cinemaShowcaseTitle: 'Phim Điện Ảnh Mới',
     animationTitle: 'Phim Hoạt Hình & Anime',
     animationBadge: 'ANIME & CARTOON',
     latestTitle: 'Phim Mới Cập Nhật',
@@ -65,6 +68,9 @@ export const HOME_I18N = {
     chineseRailBadge: 'C-DRAMA',
     bigSlideTitle: 'Anime Spotlight',
     bigSlideBadge: 'ANIME SPOTLIGHT',
+    animeCoverflowTitle: 'Featured Anime & Animation',
+    theaterSpotlightTitle: 'Theater Blockbusters',
+    cinemaShowcaseTitle: 'New Cinema Movies',
     animationTitle: 'Animation & Anime Showcase',
     animationBadge: 'ANIME & CARTOON',
     latestTitle: 'Recently Added Movies',
@@ -414,6 +420,24 @@ export const HOME_SECTIONS: Record<string, HomeSection> = {
     ]
   }),
 
+  theater_spotlight: defineSection({
+    id: 'theater_spotlight',
+    minHeight: 300,
+    title: t('theaterSpotlightTitle'),
+    viewAllHref: '/browse/movies',
+    limit: 16,
+    loadAfterScroll: false
+  }),
+
+  cinema_showcase: defineSection({
+    id: 'cinema_showcase',
+    minHeight: 430,
+    title: t('cinemaShowcaseTitle'),
+    viewAllHref: '/browse/movies',
+    limit: 24,
+    loadAfterScroll: false
+  }),
+
   big_slide: defineSection({
     id: 'big_slide',
     minHeight: 360,
@@ -426,6 +450,17 @@ export const HOME_SECTIONS: Record<string, HomeSection> = {
     loadAfterScroll: false,
     // The banner shows the 6 highest-scored anime of the shared pool.
     load: (mock = []) => loadSpotlightAnime(mock)
+  }),
+
+  anime_coverflow: defineSection({
+    id: 'anime_coverflow',
+    minHeight: 300,
+    title: t('animeCoverflowTitle'),
+    categorySlug: 'hoat-hinh',
+    limit: 18,
+    viewAllHref: '/genre/hoat-hinh',
+    loadAfterScroll: false,
+    load: (mock = []) => loadAnimationRail(mock)
   }),
 
   animation: defineSection({
@@ -493,9 +528,12 @@ export const HOME_SECTION_ORDER: readonly string[] = [
   'hero',
   'carousel_3d',
   'recommended',
+  'theater_spotlight',
+  'cinema_showcase',
   'top10',
   'country',
   'big_slide',
+  'anime_coverflow',
   'animation',
   'latest',
   'radar',

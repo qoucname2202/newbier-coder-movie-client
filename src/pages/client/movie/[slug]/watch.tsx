@@ -280,10 +280,22 @@ const MovieWatchPage: React.FC<MovieWatchPageProps> = ({ initialSlug }) => {
   }
 
   const epPrefix = WATCH_CONFIG.labels.defaultEpisodePrefix as string;
-  const epName = (activeEpisode as { name?: string } | undefined)?.name || '';
-  const epTitle = epName
-    ? (epName.toLowerCase().startsWith('episode') || epName.toLowerCase().startsWith('tập') ? epName : `${epPrefix} ${epName}`)
-    : (WATCH_CONFIG.labels.defaultEpisodeName as string);
+  const rawEpName = ((activeEpisode as { name?: string } | undefined)?.name || '').trim();
+  const serverEpisodesCount = Array.isArray(movie?.episodes)
+    ? (movie.episodes[currentServerIndex]?.server_data?.length || 0)
+    : 0;
+  const isSingleFeature =
+    movie?.type === 'single' || (movie?.type !== 'series' && serverEpisodesCount <= 1);
+  const isUnknownEpPlaceholder =
+    !rawEpName || /^[?.…\s]+$/.test(rawEpName) || rawEpName.toLowerCase() === 'full';
+  const epTitle =
+    isSingleFeature && (isUnknownEpPlaceholder || rawEpName === '1')
+      ? 'Tập Full'
+      : isUnknownEpPlaceholder
+        ? 'Tập Full'
+        : rawEpName.toLowerCase().startsWith('episode') || rawEpName.toLowerCase().startsWith('tập')
+          ? rawEpName
+          : `${epPrefix} ${rawEpName}`;
   const movieName = (movie?.name as string) || 'Movie';
   const pageTitle = WATCH_CONFIG.seo.buildPageTitle(movieName, epTitle);
 
@@ -361,13 +373,15 @@ const MovieWatchPage: React.FC<MovieWatchPageProps> = ({ initialSlug }) => {
                     </>
                   ) : null}
 
-                  {movie?.episode_total ? (
+                  {(isSingleFeature || movie?.episode_total) ? (
                     <>
                       {(movie?.time || movie?.year || (typeof movie?.quality === 'string' && movie.quality.trim())) ? (
                         <span className={styles.metaDot} aria-hidden="true" />
                       ) : null}
                       <span className={styles.infoText}>
-                        {String(movie.episode_total)} {WATCH_CONFIG.labels.totalEpisodesSuffix}
+                        {isSingleFeature || /^[?.…\s]+$/.test(String(movie?.episode_total || ''))
+                          ? 'Tập Full'
+                          : `${String(movie?.episode_total)} ${WATCH_CONFIG.labels.totalEpisodesSuffix}`}
                       </span>
                     </>
                   ) : null}

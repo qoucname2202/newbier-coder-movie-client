@@ -87,7 +87,18 @@ export const yearMovieTaxonomyRefSchema = z.union([
 ]);
 
 /**
+ * Schema for structured episodes progress returned in optimized year movies payload.
+ */
+export const yearMovieEpisodesSchema = z
+  .object({
+    current: z.union([z.number(), z.string()]).nullable().optional(),
+    total: z.union([z.number(), z.string()]).nullable().optional(),
+  })
+  .passthrough();
+
+/**
  * Schema for a movie item returned by `GET /api/v1/years/:year/movies`.
+ * Supports both the optimized v1 slim payload and legacy fields.
  */
 export const yearMovieDtoSchema = z
   .object({
@@ -98,13 +109,18 @@ export const yearMovieDtoSchema = z
     originName: z.string().nullable().optional().default(''),
     type: z.string().nullable().optional(),
     status: z.string().nullable().optional(),
+    poster: z.string().nullable().optional(),
     posterUrl: z.string().nullable().optional().default(''),
+    thumbnail: z.string().nullable().optional(),
     thumbUrl: z.string().nullable().optional().default(''),
     backdropUrl: z.string().nullable().optional().default(''),
     quality: z.string().nullable().optional().default('HD'),
+    language: z.string().nullable().optional(),
     lang: z.string().nullable().optional().default('Vietsub'),
+    durationMinutes: z.number().nullable().optional(),
     time: z.string().nullable().optional(),
     duration: z.union([z.string(), z.number()]).nullable().optional(),
+    episodes: yearMovieEpisodesSchema.nullable().optional(),
     episodeCurrent: z.string().nullable().optional(),
     episodeTotal: z.union([z.string(), z.number()]).nullable().optional(),
     view: z.number().nullable().optional().default(0),
@@ -117,7 +133,9 @@ export const yearMovieDtoSchema = z
     rating: z.number().nullable().optional(),
     trailerUrl: z.string().nullable().optional(),
     trailer: yearMovieTrailerSchema.nullable().optional(),
+    categories: z.array(yearMovieTaxonomyRefSchema).optional().default([]),
     category: z.array(yearMovieTaxonomyRefSchema).optional().default([]),
+    countries: z.array(yearMovieTaxonomyRefSchema).optional().default([]),
     country: z.array(yearMovieTaxonomyRefSchema).optional().default([]),
     actor: z.array(z.unknown()).optional().default([]),
     director: z.array(z.unknown()).optional().default([]),
@@ -125,16 +143,28 @@ export const yearMovieDtoSchema = z
   .passthrough();
 
 /**
+ * Schema for nested pagination metadata returned by optimized listing endpoints.
+ */
+export const yearMoviesNestedPaginationSchema = z.object({
+  page: z.number().int().positive().default(1),
+  limit: z.number().int().positive().default(CLIENT_YEAR_CONSTANTS.PAGINATION.DEFAULT_LIMIT),
+  totalItems: z.number().int().nonnegative().default(0),
+  totalPages: z.number().int().nonnegative().default(1),
+});
+
+/**
  * Schema for paginated payload of `GET /api/v1/years/:year/movies`.
+ * Supports both `responseData.pagination` and legacy flat pagination fields.
  */
 export const yearMoviesPaginationPayloadSchema = z.object({
   data: z.array(yearMovieDtoSchema).default([]),
-  total: z.number().int().nonnegative().default(0),
-  page: z.number().int().positive().default(1),
-  limit: z.number().int().positive().default(CLIENT_YEAR_CONSTANTS.PAGINATION.DEFAULT_LIMIT),
-  totalPages: z.number().int().nonnegative().default(1),
-  hasNext: z.boolean().optional().default(false),
-  hasPrevious: z.boolean().optional().default(false),
+  pagination: yearMoviesNestedPaginationSchema.optional(),
+  total: z.number().int().nonnegative().optional(),
+  page: z.number().int().positive().optional(),
+  limit: z.number().int().positive().optional(),
+  totalPages: z.number().int().nonnegative().optional(),
+  hasNext: z.boolean().optional(),
+  hasPrevious: z.boolean().optional(),
 });
 
 /**

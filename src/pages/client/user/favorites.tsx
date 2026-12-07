@@ -607,7 +607,7 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
                   {!selectMode && (
                     <div className={styles.playOverlay}>
                       <Link
-                        href={`/movie/${encodeURIComponent(movieSlug)}`}
+                        href={`/movie/${encodeURIComponent(movieSlug)}/watch`}
                         className={styles.playCircle}
                         title={`Xem phim ${movie.title}`}
                         aria-label={`Xem phim ${movie.title}`}
@@ -621,7 +621,7 @@ export default function FavoritesPage({ inProfilePage = false }: { inProfilePage
                 {/* Clean Metadata Block */}
                 <div className={styles.cardInfo}>
                   <Link
-                    href={`/movie/${encodeURIComponent(movieSlug)}`}
+                    href={`/movie/${encodeURIComponent(movieSlug)}/watch`}
                     className={styles.movieTitle}
                     title={movie.title}
                   >

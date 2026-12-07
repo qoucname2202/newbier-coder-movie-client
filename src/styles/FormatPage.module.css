@@ -6,8 +6,8 @@
 
 .pageWrapper {
   min-height: 85vh;
-  padding-top: 86px;
-  padding-bottom: 60px;
+  padding-top: 16px;
+  padding-bottom: 48px;
   background-color: #0d0f14;
   color: #f1f5f9;
 }
@@ -58,9 +58,9 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: 0.83rem;
   color: #94a3b8;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .breadcrumbItem {
@@ -88,12 +88,12 @@
 
 .headerRow {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 24px;
-  padding-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -149,8 +149,8 @@
   background: #151922;
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 12px;
-  padding: 12px 16px;
-  margin-bottom: 28px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
 }
 
 .filterControls {

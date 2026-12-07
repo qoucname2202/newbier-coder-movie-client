@@ -318,7 +318,13 @@ export const EpisodeDirectory: React.FC<EpisodeDirectoryProps> = ({
         {displayedEpisodes.map((ep, idx) => {
           const epSlug = ep.slug || `tap-${ep.name}`;
           const href = `/movie/${movieSlug}/watch?ep=${encodeURIComponent(epSlug)}&server=${activeServerIndex}`;
-          const displayName = ep.name?.toLowerCase().startsWith('tập') ? ep.name : `Tập ${ep.name}`;
+          const rawName = (ep.name || '').trim();
+          const isPlaceholder = !rawName || /^[?.…\s]+$/.test(rawName) || rawName.toLowerCase() === 'full';
+          const displayName = isPlaceholder
+            ? 'Tập Full'
+            : rawName.toLowerCase().startsWith('tập')
+              ? rawName
+              : `Tập ${rawName}`;
           const isResumeEp = savedProgress && (savedProgress.epSlug === ep.slug || savedProgress.epName === ep.name);
           const isLatestEp = !isDescOrder && idx === displayedEpisodes.length - 1 && activeGroupIndex === totalGroups - 1;
 
