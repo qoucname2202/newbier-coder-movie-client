@@ -19,11 +19,34 @@ import axiosInstance from '@/API/config/axiosConfig';
 import { endpoints } from '@/config/API';
 import { getStoredAccessToken } from './authService';
 
+export interface HistoryMovieNested {
+  id?: string;
+  slug?: string;
+  name?: string;
+  originName?: string;
+  type?: string;
+  status?: string;
+  posterUrl?: string;
+  thumbUrl?: string;
+  backdropUrl?: string;
+  quality?: string;
+  lang?: string;
+  time?: string;
+  episodeCurrent?: string;
+  episodeTotal?: string;
+  year?: string | number;
+  [key: string]: unknown;
+}
+
 export interface HistoryMovieInput {
   id?: string;
   movieId?: string;
   slug?: string;
   movieSlug?: string;
+  episodeSlug?: string;
+  serverName?: string;
+  progressSeconds?: number;
+  isCompleted?: boolean;
   name?: string;
   movieName?: string;
   thumb_url?: string;
@@ -38,8 +61,15 @@ export interface HistoryMovieInput {
 export interface HistoryItem {
   id?: string;
   _id?: string;
+  userId?: string;
   movieId?: string;
   movieSlug?: string;
+  episodeSlug?: string;
+  serverName?: string;
+  progressSeconds?: number;
+  isCompleted?: boolean;
+  lastWatchedAt?: string;
+  movie?: HistoryMovieNested;
   name?: string;
   thumb_url?: string;
   poster_url?: string;
@@ -56,7 +86,11 @@ export interface HistoryItem {
 export interface HistoryListResponse {
   total: number;
   page: number;
+  limit?: number;
   pages: number;
+  totalPages?: number;
+  hasNext?: boolean;
+  hasPrevious?: boolean;
   histories: HistoryItem[];
 }
 
@@ -107,88 +141,97 @@ const emptyWatchTime = (): TotalWatchTime => ({
   totalMoviesCompleted: 0
 });
 
+const unwrapEnvelope = (raw: unknown): Record<string, unknown> => {
+  if (!raw || typeof raw !== 'object') return {};
+  const record = raw as Record<string, unknown>;
+  if (record.responseData && typeof record.responseData === 'object') {
+    return record.responseData as Record<string, unknown>;
+  }
+  return record;
+};
+
 /**
  * Pull the array of history rows out of whichever envelope the backend used.
- * Deploys have shipped this as `{ data: {...} }`, `{ data: [...] }`,
- * `{ histories: [...] }`, and a bare array — accept all of them.
+ * Supports `{ responseData: { data: [...] } }`, `{ data: [...] }`,
+ * `{ histories: [...] }`, and a bare array.
  */
 const extractRows = (raw: unknown): HistoryItem[] => {
   if (Array.isArray(raw)) return raw as HistoryItem[];
   if (!raw || typeof raw !== 'object') return [];
 
-  const record = raw as Record<string, unknown>;
+  const record = unwrapEnvelope(raw);
+  if (Array.isArray(record.data)) return record.data as HistoryItem[];
   for (const key of ['histories', 'history', 'items', 'results', 'movies']) {
     if (Array.isArray(record[key])) return record[key] as HistoryItem[];
   }
   const nested = record.data;
-  if (Array.isArray(nested)) return nested as HistoryItem[];
   if (nested && typeof nested === 'object') return extractRows(nested);
   return [];
 };
 
 const normalizeList = (raw: unknown, page: number): HistoryListResponse => {
   const rows = extractRows(raw);
-  if (rows.length === 0) {
-    // Preserve server-reported totals for the empty case (e.g. total: 0, pages: 1)
-    const meta = (raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}) as Record<string, unknown>;
-    const nestedMeta = (meta.data && typeof meta.data === 'object' ? meta.data : meta) as Record<string, unknown>;
-    return {
-      total: typeof nestedMeta.total === 'number' ? nestedMeta.total : 0,
-      page: typeof nestedMeta.page === 'number' ? nestedMeta.page : page,
-      pages: typeof nestedMeta.pages === 'number' ? nestedMeta.pages : (nestedMeta.total === 0 ? 1 : 0),
-      histories: []
-    };
-  }
+  const meta = unwrapEnvelope(raw);
+  const nestedMeta = (meta.data && !Array.isArray(meta.data) && typeof meta.data === 'object'
+    ? meta.data
+    : meta) as Record<string, unknown>;
 
-  const meta = (raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}) as Record<string, unknown>;
-  const nestedMeta = (meta.data && typeof meta.data === 'object' ? meta.data : meta) as Record<string, unknown>;
+  const total = typeof nestedMeta.total === 'number' ? nestedMeta.total : rows.length;
+  const totalPages =
+    typeof nestedMeta.totalPages === 'number'
+      ? nestedMeta.totalPages
+      : typeof nestedMeta.pages === 'number'
+        ? nestedMeta.pages
+        : total === 0
+          ? 1
+          : 1;
+
   return {
-    total: typeof nestedMeta.total === 'number' ? nestedMeta.total : rows.length,
+    total,
     page: typeof nestedMeta.page === 'number' ? nestedMeta.page : page,
-    pages: typeof nestedMeta.pages === 'number' ? nestedMeta.pages : 1,
+    limit: typeof nestedMeta.limit === 'number' ? nestedMeta.limit : 20,
+    pages: totalPages,
+    totalPages,
+    hasNext: typeof nestedMeta.hasNext === 'boolean' ? nestedMeta.hasNext : false,
+    hasPrevious: typeof nestedMeta.hasPrevious === 'boolean' ? nestedMeta.hasPrevious : false,
     histories: rows
   };
 };
 
 const historyService = {
   /** Record (or refresh) a watch entry for the signed-in user. */
-  addToHistory: async (movieData: HistoryMovieInput): Promise<unknown> => {
+  addToHistory: async (movieData: HistoryMovieInput): Promise<HistoryListResponse> => {
     if (!getAuthToken()) throw new Error('Login required to save watch history');
-    try {
-      const response = await axiosInstance.post(endpoints.history.add(), movieData);
-      return response.data;
-    } catch (error) {
-      throw error;
-    }
+    const payload = {
+      movieId: movieData.movieId || movieData.id || '',
+      episodeSlug: movieData.episodeSlug || 'full',
+      serverName: movieData.serverName || 'Server #1',
+      progressSeconds: typeof movieData.progressSeconds === 'number' ? movieData.progressSeconds : 0,
+      isCompleted: Boolean(movieData.isCompleted)
+    };
+    const response = await axiosInstance.post(endpoints.history.add(), payload);
+    return normalizeList(response.data, 1);
   },
 
   /**
    * Same as `addToHistory` — the deployed backend only accepts the collection
-   * route and keys the entry off the movie slug/id in the body, so there is no
-   * per-movie URL to hit.
+   * route and keys the entry off the movie id in the body.
    */
-  addToHistoryById: async (movieId: string, additionalData: HistoryMovieInput = {}): Promise<unknown> => {
-    if (!getAuthToken()) throw new Error('Login required to save watch history');
-    try {
-      const payload: HistoryMovieInput = { movieId, ...additionalData };
-      const response = await axiosInstance.post(endpoints.history.addById(movieId), payload);
-      return response.data;
-    } catch (error) {
-      throw error;
-    }
+  addToHistoryById: async (movieId: string, additionalData: HistoryMovieInput = {}): Promise<HistoryListResponse> => {
+    return historyService.addToHistory({ ...additionalData, movieId });
   },
 
-  /** Paged watch history for the signed-in user. */
-  getUserHistory: async (limit = 10, page = 1, filter = 'all', sort = 'newest', searchQuery = ''): Promise<HistoryListResponse> => {
+  /** Paged watch history for the signed-in user (`GET /api/v1/users/me/history?page=1&limit=20`). */
+  getUserHistory: async (limit = 20, page = 1, filter = 'all', sort = '', searchQuery = ''): Promise<HistoryListResponse> => {
     if (!getAuthToken()) return emptyList();
     let url = endpoints.history.getAll(limit, page);
-    if (filter !== 'all') url += `&filter=${encodeURIComponent(filter)}`;
-    url += `&sort=${encodeURIComponent(sort)}`;
+    if (filter && filter !== 'all') url += `&filter=${encodeURIComponent(filter)}`;
+    if (sort) url += `&sort=${encodeURIComponent(sort)}`;
     if (searchQuery) url += `&search=${encodeURIComponent(searchQuery)}`;
     try {
       const response = await axiosInstance.get(url);
       return normalizeList(response.data, page);
-    } catch (error) {
+    } catch {
       return emptyList();
     }
   },

@@ -19,6 +19,7 @@ import { formatYear, getTaxonomyName } from '@/utils/taxonomy';
 import { useAuth } from '@/context/AuthContext';
 import favoritesService from '@/API/services/favoritesService';
 import watchLaterService from '@/API/services/watchLaterService';
+import bookmarkService from '@/API/services/bookmarkService';
 import styles from './AnimeCoverflowSection.module.css';
 
 export type AnimeCoverflowMovie = Record<string, unknown> & {
@@ -141,6 +142,7 @@ const AnimeCoverflowSection: React.FC<AnimeCoverflowSectionProps> = ({
   const [isStagePaused, setIsStagePaused] = useState<boolean>(false);
   const [favSlugs, setFavSlugs] = useState<Record<string, boolean>>({});
   const [laterSlugs, setLaterSlugs] = useState<Record<string, boolean>>({});
+  const [bookmarkSlugs, setBookmarkSlugs] = useState<Record<string, boolean>>({});
   const [busySlug, setBusySlug] = useState<string | null>(null);
 
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -260,6 +262,9 @@ const AnimeCoverflowSection: React.FC<AnimeCoverflowSectionProps> = ({
         watchLaterService.checkWatchLaterStatus(slug).then((isLater) => {
           setLaterSlugs((prev) => ({ ...prev, [slug]: isLater }));
         }).catch(() => {});
+        bookmarkService.checkBookmarkStatus(slug).then((isBk) => {
+          setBookmarkSlugs((prev) => ({ ...prev, [slug]: isBk }));
+        }).catch(() => {});
       }
     };
 
@@ -311,6 +316,38 @@ const AnimeCoverflowSection: React.FC<AnimeCoverflowSectionProps> = ({
       }
     } catch {
       toast.error('Không thể cập nhật danh sách yêu thích');
+    } finally {
+      setBusySlug(null);
+    }
+  };
+
+  const handleToggleBookmark = async (
+    e: React.MouseEvent,
+    movie: AnimeCoverflowMovie
+  ): Promise<void> => {
+    e.preventDefault();
+    e.stopPropagation();
+    const slug = String(movie.slug || '');
+    if (!slug) return;
+    if (!isAuthenticated) {
+      toast.error('Vui lòng đăng nhập để đánh dấu phim (Bookmark)');
+      return;
+    }
+    if (busySlug === slug) return;
+    setBusySlug(slug);
+    try {
+      const isBk = Boolean(bookmarkSlugs[slug]);
+      if (isBk) {
+        await bookmarkService.removeBookmark(slug);
+        setBookmarkSlugs((prev) => ({ ...prev, [slug]: false }));
+        toast.success('Đã bỏ đánh dấu phim');
+      } else {
+        await bookmarkService.addBookmark(slug);
+        setBookmarkSlugs((prev) => ({ ...prev, [slug]: true }));
+        toast.success('Đã đánh dấu phim vào Bookmark');
+      }
+    } catch {
+      toast.error('Không thể cập nhật bookmark');
     } finally {
       setBusySlug(null);
     }
@@ -501,6 +538,7 @@ const AnimeCoverflowSection: React.FC<AnimeCoverflowSectionProps> = ({
             const categories = resolveCategoryNames(movie);
             const isFav = Boolean(slug && favSlugs[slug]);
             const isLater = Boolean(slug && laterSlugs[slug]);
+            const isBk = Boolean(slug && bookmarkSlugs[slug]);
 
             return (
               <div
@@ -642,6 +680,29 @@ const AnimeCoverflowSection: React.FC<AnimeCoverflowSectionProps> = ({
                           >
                             <path
                               d="M8 13.7s-5.2-3.3-5.2-7.1A3.1 3.1 0 0 1 8 4.4a3.1 3.1 0 0 1 5.2 2.2c0 3.8-5.2 7.1-5.2 7.1Z"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </button>
+
+                        <button
+                          type="button"
+                          className={`${styles.circleActionBtn} ${isBk ? styles.circleActionActive : ''}`}
+                          onClick={(e) => handleToggleBookmark(e, movie)}
+                          aria-label={isBk ? 'Bỏ bookmark' : 'Đánh dấu bookmark'}
+                          title={isBk ? 'Bỏ bookmark' : 'Đánh dấu bookmark'}
+                        >
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 16 16"
+                            fill={isBk ? 'currentColor' : 'none'}
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M4 2.5h8a.5.5 0 0 1 .5.5v10.8L8 11.1l-4.5 2.7V3a.5.5 0 0 1 .5-.5Z"
                               stroke="currentColor"
                               strokeWidth="1.5"
                               strokeLinejoin="round"

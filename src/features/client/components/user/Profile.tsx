@@ -30,7 +30,8 @@ import {
   FaEyeSlash,
   FaArrowRight,
   FaIdBadge,
-  FaExclamationTriangle
+  FaExclamationTriangle,
+  FaTimes
 } from 'react-icons/fa';
 
 import { useAuth, type AuthUser } from '@/context/AuthContext';
@@ -38,10 +39,11 @@ import authService, { type ProfileData, type PasswordData, type UserPayload } fr
 import watchlistService, { type WatchlistMovie } from '@/API/services/watchlistService';
 import historyService, { type HistoryItem } from '@/API/services/historyService';
 import { useFavoritesStore } from '@/stores/useFavoritesStore';
+import { useBookmarksStore } from '@/stores/useBookmarksStore';
 import styles from '@/styles/Profile.module.css';
 
 /** Available tabs in the Profile Dashboard */
-type ProfileTab = 'overview' | 'favorites' | 'watchlist' | 'history' | 'security';
+type ProfileTab = 'overview' | 'favorites' | 'bookmarks' | 'watchlist' | 'history' | 'security';
 
 /**
  * Formats an ISO timestamp into readable Vietnamese date-time string.
@@ -73,17 +75,29 @@ const ProfilePage: React.FC = () => {
   const fetchFavoritesStore = useFavoritesStore((s) => s.fetchFavorites);
   const removeFavoriteStore = useFavoritesStore((s) => s.removeFavorite);
 
+  const bookmarks = useBookmarksStore((s) => s.bookmarks);
+  const bookmarksLoading = useBookmarksStore((s) => s.loading);
+  const bookmarksInitialized = useBookmarksStore((s) => s.initialized);
+  const fetchBookmarksStore = useBookmarksStore((s) => s.fetchBookmarks);
+  const removeBookmarkStore = useBookmarksStore((s) => s.removeBookmark);
+
   const [activeTab, setActiveTab] = useState<ProfileTab>('overview');
   const [loadingProfile, setLoadingProfile] = useState<boolean>(true);
   const [savingProfile, setSavingProfile] = useState<boolean>(false);
   const [changingPassword, setChangingPassword] = useState<boolean>(false);
   const [uploadingAvatar, setUploadingAvatar] = useState<boolean>(false);
+  const [removingAvatar, setRemovingAvatar] = useState<boolean>(false);
+  const [avatarModalOpen, setAvatarModalOpen] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const saveInFlightRef = useRef<boolean>(false);
 
   // User Schema State (only non-sensitive core profile fields)
   const [userId, setUserId] = useState<string>('');
   const [username, setUsername] = useState<string>('');
   const [avatarUrl, setAvatarUrl] = useState<string>('/img/user-avatar.png');
+  const [savedAvatarUrl, setSavedAvatarUrl] = useState<string>('');
+  const [pendingAvatarUrl, setPendingAvatarUrl] = useState<string | null | undefined>(undefined);
+  const [pendingFileId, setPendingFileId] = useState<string | undefined>(undefined);
   const [role, setRole] = useState<string>('USER');
   const [status, setStatus] = useState<string>('ACTIVE');
   const [blockedReason, setBlockedReason] = useState<string>('');
@@ -117,10 +131,14 @@ const ProfilePage: React.FC = () => {
     setBlockedAt(typeof source.blockedAt === 'string' ? source.blockedAt : null);
     setCreatedAt(getStr(source.createdAt));
     if (resolvedAvatar) {
+      setSavedAvatarUrl(resolvedAvatar);
       setAvatarUrl(resolvedAvatar);
     } else {
+      setSavedAvatarUrl('');
       setAvatarUrl('/img/user-avatar.png');
     }
+    setPendingAvatarUrl(undefined);
+    setPendingFileId(undefined);
   }, []);
 
   // Redirect if not signed in
@@ -159,15 +177,30 @@ const ProfilePage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, user?._id, applyUserSchemaToForm]);
 
-  // Keep hero avatar synchronized if updated via AuthContext
+  // Keep hero avatar synchronized if updated via AuthContext (only when no pending unsaved avatar)
   useEffect(() => {
+    if (pendingAvatarUrl !== undefined) return;
     const nextAvatar =
       (typeof user?.avatarUrl === 'string' ? user.avatarUrl : '') ||
       (typeof user?.avatar === 'string' ? user.avatar : '');
     if (nextAvatar) {
+      setSavedAvatarUrl(nextAvatar);
       setAvatarUrl(nextAvatar);
+    } else {
+      setSavedAvatarUrl('');
+      setAvatarUrl('/img/user-avatar.png');
     }
-  }, [user?.avatarUrl, user?.avatar]);
+  }, [user?.avatarUrl, user?.avatar, pendingAvatarUrl]);
+
+  // Close avatar preview modal with Escape key
+  useEffect(() => {
+    if (!avatarModalOpen) return;
+    const onKeyDown = (ev: KeyboardEvent): void => {
+      if (ev.key === 'Escape') setAvatarModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [avatarModalOpen]);
 
   // Load Watchlist
   const loadWatchlist = useCallback(async (): Promise<void> => {
@@ -186,16 +219,27 @@ const ProfilePage: React.FC = () => {
   const loadHistory = useCallback(async (): Promise<void> => {
     try {
       setHistoryLoading(true);
-      const res = await historyService.getUserHistory(10, 1);
+      const res = await historyService.getUserHistory(20, 1);
       const rows = res.histories || [];
-      const mapped = rows.map((r: HistoryItem, idx: number) => ({
-        id: r.id || r._id || r.movieId || String(idx),
-        title: (r.name as string) || (r.movieName as string) || 'Phim chưa đặt tên',
-        slug: (r.movieSlug as string) || (r.slug as string),
-        thumbnail: (r.poster_url as string) || (r.thumb_url as string) || (r.thumbnail as string) || '',
-        progress: typeof r.progressPercentage === 'number' ? (r.progressPercentage as number) : 0,
-        epName: (r.episodeName as string)
-      }));
+      const mapped = rows.map((r: HistoryItem, idx: number) => {
+        const m = r.movie;
+        const progressSeconds = typeof r.progressSeconds === 'number' ? r.progressSeconds : 0;
+        const estimatedProgress = r.isCompleted
+          ? 100
+          : progressSeconds > 0
+            ? Math.min(95, Math.max(10, Math.round((progressSeconds / 2700) * 100)))
+            : typeof r.progressPercentage === 'number'
+              ? (r.progressPercentage as number)
+              : 0;
+        return {
+          id: r.id || r._id || r.movieId || m?.id || String(idx),
+          title: m?.name || (r.name as string) || (r.movieName as string) || 'Phim chưa đặt tên',
+          slug: m?.slug || (r.movieSlug as string) || (r.slug as string),
+          thumbnail: m?.posterUrl || m?.thumbUrl || (r.poster_url as string) || (r.thumb_url as string) || (r.thumbnail as string) || '',
+          progress: estimatedProgress,
+          epName: r.episodeSlug ? (r.episodeSlug === 'full' ? 'Tập Full' : r.episodeSlug) : (r.episodeName as string)
+        };
+      });
       setHistoryList(mapped);
     } catch {
       setHistoryList([]);
@@ -204,17 +248,28 @@ const ProfilePage: React.FC = () => {
     }
   }, []);
 
-  // Fetch collections when switching tabs (uses shared store for favorites)
+  // Fetch collections when switching tabs (uses shared stores for favorites & bookmarks)
   useEffect(() => {
     if (!isAuthenticated) return;
     if (activeTab === 'favorites' && !favoritesInitialized) {
       fetchFavoritesStore(1, 50);
+    } else if (activeTab === 'bookmarks' && !bookmarksInitialized) {
+      fetchBookmarksStore(1, 20);
     } else if (activeTab === 'watchlist') {
       loadWatchlist();
     } else if (activeTab === 'history') {
       loadHistory();
     }
-  }, [activeTab, isAuthenticated, favoritesInitialized, fetchFavoritesStore, loadWatchlist, loadHistory]);
+  }, [
+    activeTab,
+    isAuthenticated,
+    favoritesInitialized,
+    fetchFavoritesStore,
+    bookmarksInitialized,
+    fetchBookmarksStore,
+    loadWatchlist,
+    loadHistory
+  ]);
 
   // Initial stats prefetch (deduplicated via store)
   useEffect(() => {
@@ -222,17 +277,29 @@ const ProfilePage: React.FC = () => {
     if (!favoritesInitialized) {
       fetchFavoritesStore(1, 50);
     }
+    if (!bookmarksInitialized) {
+      fetchBookmarksStore(1, 20);
+    }
     loadWatchlist();
     loadHistory();
-  }, [isAuthenticated, favoritesInitialized, fetchFavoritesStore, loadWatchlist, loadHistory]);
+  }, [
+    isAuthenticated,
+    favoritesInitialized,
+    fetchFavoritesStore,
+    bookmarksInitialized,
+    fetchBookmarksStore,
+    loadWatchlist,
+    loadHistory
+  ]);
 
   /**
-   * Saves editable user profile field (`username`).
-   *
-   * @param e - Form submit event.
+   * Saves editable profile fields (`username` and pending `avatarUrl`) via `PATCH /api/v1/me/profile`.
+   * Locked while avatar is uploading and guarded against double submission.
    */
   const handleSaveProfile = async (e: FormEvent): Promise<void> => {
     e.preventDefault();
+    if (uploadingAvatar || savingProfile || saveInFlightRef.current) return;
+
     const trimmedUsername = username.trim();
 
     if (trimmedUsername.length < 3) {
@@ -245,14 +312,23 @@ const ProfilePage: React.FC = () => {
     }
 
     try {
+      saveInFlightRef.current = true;
       setSavingProfile(true);
       const payload: ProfileData = {
-        username: trimmedUsername
+        username: trimmedUsername,
+        ...(pendingAvatarUrl !== undefined ? { avatarUrl: pendingAvatarUrl } : {}),
+        ...(pendingFileId ? { fileId: pendingFileId } : {})
       };
       const result = await updateProfile(payload);
       if (result.success) {
         if (result.user) {
           applyUserSchemaToForm(result.user);
+        } else if (pendingAvatarUrl !== undefined) {
+          const finalAvatar = pendingAvatarUrl || '';
+          setSavedAvatarUrl(finalAvatar);
+          setAvatarUrl(finalAvatar || '/img/user-avatar.png');
+          setPendingAvatarUrl(undefined);
+          setPendingFileId(undefined);
         }
         toast.success('Cập nhật thông tin hồ sơ thành công!', {
           toastId: 'profile-update-success',
@@ -267,16 +343,15 @@ const ProfilePage: React.FC = () => {
       const eObj = err as Error;
       toast.error(eObj.message || 'Có lỗi xảy ra khi lưu thông tin');
     } finally {
+      saveInFlightRef.current = false;
       setSavingProfile(false);
     }
   };
 
   /**
-   * Uploads a new avatar image via multipart/form-data, synchronizes the resulting
-   * `avatarUrl` into AuthContext/profile storage (and backend profile if needed),
-   * and shows a single upload confirmation toast.
-   *
-   * @param e - File input change event.
+   * Uploads a new avatar image and holds the returned URL in pending state.
+   * The new avatar is only committed to the database when the user clicks Save.
+   * On error, the previous avatar and form inputs remain intact for retry.
    */
   const handleAvatarFileChange = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = e.target.files?.[0];
@@ -296,45 +371,59 @@ const ProfilePage: React.FC = () => {
       return;
     }
 
+    const previousPreview = avatarUrl;
     try {
       setUploadingAvatar(true);
-      const res = await uploadAvatar(file);
+      const res = await uploadAvatar(file) as { success: boolean; avatarUrl?: string; fileId?: string; error?: string };
       if (res.success && res.avatarUrl) {
-        const uploadedUrl = res.avatarUrl;
-        setAvatarUrl(uploadedUrl);
-
-        // Best-effort sync to profile endpoint if authUserDetail does not yet reflect the new avatarUrl
-        if (typeof refreshUser === 'function') {
-          const refreshed = await refreshUser();
-          const serverAvatar = refreshed?.avatarUrl || refreshed?.avatar || '';
-          if (serverAvatar !== uploadedUrl) {
-            await updateProfile({
-              ...(username.trim() ? { username: username.trim() } : {}),
-              avatarUrl: uploadedUrl
-            }).catch(() => undefined);
-          } else if (refreshed) {
-            applyUserSchemaToForm(refreshed);
-          }
-        }
-
-        setAvatarUrl(uploadedUrl);
-        toast.success('Upload và lưu ảnh đại diện vào hồ sơ thành công!', {
-          toastId: 'avatar-upload-success',
+        setPendingAvatarUrl(res.avatarUrl);
+        setPendingFileId(res.fileId);
+        setAvatarUrl(res.avatarUrl);
+        toast.info('Đã tải ảnh lên thành công. Hãy nhấn "Lưu Thông Tin" để lưu vào hồ sơ!', {
+          toastId: 'avatar-upload-pending',
           position: 'top-right',
-          autoClose: 3000,
+          autoClose: 4000,
           theme: 'dark'
         });
       } else {
-        toast.error(res.error || 'Tải lên ảnh đại diện thất bại');
+        setAvatarUrl(previousPreview);
+        toast.error(res.error || 'Tải lên ảnh đại diện thất bại. Bạn có thể thử lại.');
       }
     } catch (err) {
       const error = err as Error;
-      toast.error(error.message || 'Có lỗi xảy ra khi tải lên ảnh đại diện');
+      setAvatarUrl(previousPreview);
+      toast.error(error.message || 'Có lỗi xảy ra khi tải lên ảnh đại diện. Vui lòng thử lại.');
     } finally {
       setUploadingAvatar(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
+    }
+  };
+
+  /**
+   * Clears the user's persisted avatar via `PATCH /api/v1/me/profile` with `{ avatarUrl: null }`
+   * so the profile reverts cleanly to the default avatar.
+   */
+  const handleRemoveAvatar = async (): Promise<void> => {
+    if (uploadingAvatar || savingProfile || removingAvatar) return;
+    try {
+      setRemovingAvatar(true);
+      const result = await updateProfile({ avatarUrl: null });
+      if (result.success) {
+        setSavedAvatarUrl('');
+        setPendingAvatarUrl(undefined);
+        setPendingFileId(undefined);
+        setAvatarUrl('/img/user-avatar.png');
+        toast.success('Đã xóa ảnh đại diện và khôi phục ảnh mặc định!');
+      } else {
+        toast.error(result.error || 'Không thể xóa ảnh đại diện');
+      }
+    } catch (err) {
+      const error = err as Error;
+      toast.error(error.message || 'Không thể xóa ảnh đại diện');
+    } finally {
+      setRemovingAvatar(false);
     }
   };
 
@@ -474,6 +563,9 @@ const ProfilePage: React.FC = () => {
                   src={avatarUrl}
                   alt={username || 'Avatar'}
                   className={`${styles.avatarImage} ${uploadingAvatar ? styles.avatarImageUploading : ''}`}
+                  style={{ cursor: 'pointer' }}
+                  title="Nhấn để phóng to ảnh đại diện"
+                  onClick={() => setAvatarModalOpen(true)}
                   onError={(e) => {
                     const img = e.currentTarget as HTMLImageElement;
                     img.onerror = null;
@@ -529,7 +621,30 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            <div className={styles.heroActions}>
+            <div className={styles.heroActions} style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={styles.viewAllLink}
+                onClick={() => setActiveTab('bookmarks')}
+                title="Xem danh sách phim đã đánh dấu (Bookmark)"
+              >
+                <FaBookmark />
+                <span>Xem danh sách Bookmark ({bookmarks.length})</span>
+              </button>
+
+              {(savedAvatarUrl || (avatarUrl && avatarUrl !== '/img/user-avatar.png')) && (
+                <button
+                  type="button"
+                  className={styles.viewAllLink}
+                  onClick={handleRemoveAvatar}
+                  disabled={removingAvatar || uploadingAvatar || savingProfile}
+                  title="Xóa ảnh đại diện và dùng ảnh mặc định"
+                >
+                  {removingAvatar ? <FaSpinner className={styles.spinner} /> : <FaTrash size={12} />}
+                  <span>Xóa Avatar</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 className={styles.heroBtnLogout}
@@ -561,6 +676,16 @@ const ProfilePage: React.FC = () => {
               <div className={styles.statCol}>
                 <span className={styles.statValue}>{favorites.length}</span>
                 <span className={styles.statLabel}>Phim Yêu Thích</span>
+              </div>
+            </div>
+
+            <div className={styles.statItem} onClick={() => setActiveTab('bookmarks')} role="button" tabIndex={0}>
+              <div className={`${styles.statIconBox} ${styles.statIconBookmark}`}>
+                <FaBookmark />
+              </div>
+              <div className={styles.statCol}>
+                <span className={styles.statValue}>{bookmarks.length}</span>
+                <span className={styles.statLabel}>Đã Đánh Dấu</span>
               </div>
             </div>
 
@@ -605,6 +730,16 @@ const ProfilePage: React.FC = () => {
             <FaHeart />
             <span>Phim Yêu Thích</span>
             {favorites.length > 0 && <span className={styles.tabCountBadge}>{favorites.length}</span>}
+          </button>
+
+          <button
+            type="button"
+            className={`${styles.tabBtn} ${activeTab === 'bookmarks' ? styles.tabBtnActive : ''}`}
+            onClick={() => setActiveTab('bookmarks')}
+          >
+            <FaBookmark />
+            <span>Bookmark</span>
+            {bookmarks.length > 0 && <span className={styles.tabCountBadge}>{bookmarks.length}</span>}
           </button>
 
           <button
@@ -764,13 +899,35 @@ const ProfilePage: React.FC = () => {
                 )}
               </div>
 
+              {pendingAvatarUrl !== undefined && (
+                <div className="mb-3 px-3 py-2 rounded border border-warning bg-dark text-warning small d-flex align-items-center justify-content-between gap-2">
+                  <span>Ảnh đại diện mới đã tải lên. Nhấn <strong>Lưu Thông Tin</strong> để áp dụng vào tài khoản.</span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-light"
+                    onClick={() => {
+                      setPendingAvatarUrl(undefined);
+                      setPendingFileId(undefined);
+                      setAvatarUrl(savedAvatarUrl || '/img/user-avatar.png');
+                    }}
+                  >
+                    Hoàn tác
+                  </button>
+                </div>
+              )}
+
               <div className={styles.formSubmitRow}>
                 <button
                   type="submit"
                   className={styles.btnPrimarySave}
-                  disabled={savingProfile}
+                  disabled={savingProfile || uploadingAvatar}
                 >
-                  {savingProfile ? (
+                  {uploadingAvatar ? (
+                    <>
+                      <FaSpinner className={styles.spinner} />
+                      <span>Đang tải ảnh lên...</span>
+                    </>
+                  ) : savingProfile ? (
                     <>
                       <FaSpinner className={styles.spinner} />
                       <span>Đang lưu thông tin...</span>
@@ -865,6 +1022,91 @@ const ProfilePage: React.FC = () => {
                           className={styles.cardBtnRemove}
                           onClick={() => handleRemoveFavorite(m.id, m.slug)}
                           title="Xóa khỏi yêu thích"
+                        >
+                          <FaTrash size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 2B: BOOKMARKS */}
+        {activeTab === 'bookmarks' && (
+          <section className={styles.tabPanel}>
+            <div className={styles.panelHeader}>
+              <div>
+                <h2 className={styles.panelTitle}>
+                  <FaBookmark className="text-warning" />
+                  <span>Danh Sách Phim Đã Đánh Dấu (Bookmark)</span>
+                </h2>
+                <p className={styles.panelSubtitle}>Các bộ phim bạn đã đánh dấu để truy cập nhanh bất cứ lúc nào.</p>
+              </div>
+            </div>
+
+            {bookmarksLoading ? (
+              <div className="text-center py-5">
+                <FaSpinner className={`${styles.spinner} text-warning`} size={32} />
+                <p className="text-muted mt-3">Đang tải danh sách bookmark...</p>
+              </div>
+            ) : bookmarks.length === 0 ? (
+              <div className={styles.emptyState}>
+                <div className={styles.emptyIconBox}>
+                  <FaBookmark />
+                </div>
+                <h3 className={styles.emptyTitle}>Chưa có phim nào được đánh dấu</h3>
+                <p className={styles.emptyDesc}>Hãy nhấn vào biểu tượng Bookmark trên thẻ phim để lưu vào danh sách này.</p>
+                <Link href="/" className={styles.btnBrowseMovies}>
+                  <span>Khám Phá Phim Ngay</span>
+                  <FaArrowRight />
+                </Link>
+              </div>
+            ) : (
+              <div className={styles.movieGrid}>
+                {bookmarks.map((m) => (
+                  <article key={m.id || m.slug} className={styles.movieCard}>
+                    <div className={styles.cardPosterWrap}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={m.posterUrl || m.thumbUrl || '/img/placeholder-poster.svg'}
+                        alt={m.name}
+                        className={styles.cardPoster}
+                        onError={(e) => {
+                          const img = e.currentTarget as HTMLImageElement;
+                          img.onerror = null;
+                          img.src = '/img/placeholder-poster.svg';
+                        }}
+                      />
+                      <span className={styles.cardBadgeQuality}>{m.quality || 'HD'}</span>
+                    </div>
+                    <div className={styles.cardBody}>
+                      <Link href={`/movie/${m.slug || m.id}`} className={styles.cardMovieTitle} title={m.name}>
+                        {m.name}
+                      </Link>
+                      <div className={styles.cardMetaRow}>
+                        <span>{String(m.year || '2026')}</span>
+                        <span>{m.type === 'series' ? 'Phim Bộ' : 'Phim Lẻ'}</span>
+                      </div>
+                      <div className={styles.cardActions}>
+                        <Link href={`/movie/${encodeURIComponent(String(m.slug || m.id || ''))}/watch`} className={styles.cardBtnWatch}>
+                          <FaPlay size={10} />
+                          <span>Xem Phim</span>
+                        </Link>
+                        <button
+                          type="button"
+                          className={styles.cardBtnRemove}
+                          onClick={async () => {
+                            const removed = await removeBookmarkStore(m.slug);
+                            if (removed) {
+                              toast.success('Đã xóa phim khỏi danh sách bookmark');
+                            } else {
+                              toast.error('Không thể xóa bookmark');
+                            }
+                          }}
+                          title="Xóa khỏi bookmark"
                         >
                           <FaTrash size={12} />
                         </button>
@@ -1160,6 +1402,112 @@ const ProfilePage: React.FC = () => {
           </section>
         )}
       </div>
+
+      {/* Avatar Lightbox Preview Modal */}
+      {avatarModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xem ảnh đại diện"
+          onClick={() => setAvatarModalOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1050,
+            backgroundColor: 'rgba(6, 8, 14, 0.85)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'relative',
+              maxWidth: '460px',
+              width: '100%',
+              background: '#131722',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              borderRadius: '18px',
+              padding: '20px',
+              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)',
+              textAlign: 'center'
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setAvatarModalOpen(false)}
+              aria-label="Đóng xem ảnh đại diện"
+              style={{
+                position: 'absolute',
+                top: '12px',
+                right: '12px',
+                width: '34px',
+                height: '34px',
+                borderRadius: '9999px',
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                background: 'rgba(255, 255, 255, 0.08)',
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <FaTimes size={14} />
+            </button>
+
+            <h3 className="text-white fw-bold fs-5 mb-3">Ảnh Đại Diện</h3>
+
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={avatarUrl}
+              alt={username || 'Avatar'}
+              style={{
+                width: '100%',
+                maxHeight: '380px',
+                objectFit: 'contain',
+                borderRadius: '12px',
+                background: '#0b0d12',
+                border: '1px solid rgba(255, 255, 255, 0.1)'
+              }}
+              onError={(e) => {
+                const img = e.currentTarget as HTMLImageElement;
+                img.onerror = null;
+                img.src = '/img/user-avatar.png';
+              }}
+            />
+
+            <div className="d-flex justify-content-center gap-2 mt-3 flex-wrap">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-light"
+                onClick={() => {
+                  setAvatarModalOpen(false);
+                  fileInputRef.current?.click();
+                }}
+              >
+                <FaCamera className="me-1" /> Đổi ảnh mới
+              </button>
+              {(savedAvatarUrl || (avatarUrl && avatarUrl !== '/img/user-avatar.png')) && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-danger"
+                  disabled={removingAvatar}
+                  onClick={async () => {
+                    await handleRemoveAvatar();
+                    setAvatarModalOpen(false);
+                  }}
+                >
+                  <FaTrash className="me-1" /> Xóa ảnh
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

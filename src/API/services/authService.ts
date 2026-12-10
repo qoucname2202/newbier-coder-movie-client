@@ -242,18 +242,25 @@ export const sanitizeAndNormalizeUser = (
     delete source[secretKey];
   }
 
+  const explicitNullAvatar = source.avatarUrl === null;
   const rawAvatarUrl = typeof source.avatarUrl === 'string' ? source.avatarUrl.trim() : '';
   const rawAvatar = typeof source.avatar === 'string' ? source.avatar.trim() : '';
-  const fallbackAvatar =
-    (typeof fallback?.avatarUrl === 'string' ? fallback.avatarUrl.trim() : '') ||
-    (typeof fallback?.avatar === 'string' ? fallback.avatar.trim() : '');
+  const fallbackAvatar = explicitNullAvatar
+    ? ''
+    : (typeof fallback?.avatarUrl === 'string' ? fallback.avatarUrl.trim() : '') ||
+      (typeof fallback?.avatar === 'string' ? fallback.avatar.trim() : '');
 
-  const resolvedAvatar = rawAvatarUrl || rawAvatar || fallbackAvatar || '';
+  const resolvedAvatar = explicitNullAvatar ? '' : (rawAvatarUrl || rawAvatar || fallbackAvatar || '');
 
-  return {
+  const normalized: UserPayload = {
     ...(source as UserPayload),
     ...(resolvedAvatar ? { avatarUrl: resolvedAvatar, avatar: resolvedAvatar } : {})
   };
+  if (explicitNullAvatar) {
+    delete normalized.avatarUrl;
+    delete normalized.avatar;
+  }
+  return normalized;
 };
 
 /** The token and the user returned after a successful login.
@@ -337,7 +344,8 @@ export interface AuthHeader {
 /** The profile update information aligned with editable User schema fields. */
 export interface ProfileData {
   username?: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
+  fileId?: string;
   fullName?: string;
   address?: string;
   phone?: string;
@@ -871,17 +879,21 @@ const authService = {
     if (typeof profileData.username === 'string' && profileData.username.trim()) {
       updateData.username = profileData.username.trim();
     }
-    if (typeof profileData.avatarUrl === 'string' && profileData.avatarUrl.trim()) {
+    if (profileData.avatarUrl === null) {
+      updateData.avatarUrl = null;
+    } else if (typeof profileData.avatarUrl === 'string' && profileData.avatarUrl.trim()) {
       const trimmedUrl = profileData.avatarUrl.trim();
       updateData.avatarUrl = trimmedUrl;
-      updateData.avatar = trimmedUrl;
+    }
+    if (typeof profileData.fileId === 'string' && profileData.fileId.trim()) {
+      updateData.fileId = profileData.fileId.trim();
     }
     if (typeof profileData.fullName === 'string' && profileData.fullName.trim()) {
       updateData.fullname = profileData.fullName.trim();
     }
 
-    const response = await fetch(apiUrl(`authUpdateProfile`), {
-      method: 'PUT',
+    const response = await fetch(apiUrl(`meProfile`), {
+      method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
@@ -929,12 +941,17 @@ const authService = {
     })();
 
     const responseUser = (data.responseData?.user || data.responseData || data.user || {}) as Record<string, unknown>;
+    const clearedAvatar = updateData.avatarUrl === null || responseUser.avatarUrl === null;
     const updatedUser = sanitizeAndNormalizeUser(
       {
         ...currentUser,
         ...responseUser,
         ...(updateData.username ? { username: updateData.username } : {}),
-        ...(updateData.avatarUrl ? { avatarUrl: updateData.avatarUrl, avatar: updateData.avatarUrl } : {})
+        ...(clearedAvatar
+          ? { avatarUrl: null, avatar: undefined }
+          : typeof updateData.avatarUrl === 'string'
+            ? { avatarUrl: updateData.avatarUrl, avatar: updateData.avatarUrl }
+            : {})
       },
       currentUser
     );
@@ -949,7 +966,7 @@ const authService = {
     };
   },
 
-  uploadAvatar: async (file: File): Promise<{ success: boolean; message: string; avatarUrl: string; user: UserPayload }> => {
+  uploadAvatar: async (file: File): Promise<{ success: boolean; message: string; avatarUrl: string; fileId?: string; user: UserPayload }> => {
     const headers = await authService.getAuthHeader();
 
     const formData = new FormData();
@@ -990,64 +1007,34 @@ const authService = {
       data.user?.avatar ||
       '';
 
+    const fileId: string | undefined =
+      data.responseData?.fileId ||
+      data.responseData?.asset?.fileId ||
+      data.responseData?.asset?.publicId ||
+      data.fileId ||
+      undefined;
+
     const currentUser = (() => {
       try {
         const fromMem = getMemoryUser();
         if (fromMem) return fromMem as UserPayload;
-        const fromSS = (typeof window !== 'undefined' && window.sessionStorage)
-          ? window.sessionStorage.getItem('user')
-          : null;
-        if (fromSS) {
-          const decoded = obfDecode(fromSS) || fromSS;
-          return JSON.parse(decoded) as UserPayload;
-        }
-        // The "remember me" mode also keeps the user in the local storage.
-        const fromLS = (typeof window !== 'undefined' && localStorage.getItem(REMEMBER_ME_KEY) === '1')
-          ? localStorage.getItem('user')
-          : null;
-        if (fromLS) {
-          const decoded = obfDecode(fromLS) || fromLS;
-          return JSON.parse(decoded) as UserPayload;
-        }
       } catch { /* ignore */ }
       return {} as UserPayload;
     })();
-    const responseUser = (data.responseData?.user || data.user || {}) as Record<string, unknown>;
-    const updatedUser = sanitizeAndNormalizeUser(
-      {
-        ...currentUser,
-        ...responseUser,
-        avatarUrl: newAvatarUrl || currentUser.avatarUrl || currentUser.avatar,
-        avatar: newAvatarUrl || currentUser.avatarUrl || currentUser.avatar
-      },
-      currentUser
-    );
-
-    setMemoryUser(updatedUser);
-    persistUser(updatedUser);
-
-    // Ensure avatarUrl is persisted to the user profile in DB if /users/me/avatar only uploaded to storage
-    const resolvedUrl = newAvatarUrl || (updatedUser.avatarUrl as string) || '';
-    if (resolvedUrl && responseUser.avatarUrl !== resolvedUrl) {
-      await authService.updateProfile({ avatarUrl: resolvedUrl }).catch(() => undefined);
-    }
-
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('storage'));
-    }
 
     return {
       success: true,
-      message: data.responseStatus?.responseMessage || data.message || 'Cập nhật avatar thành công',
-      avatarUrl: resolvedUrl,
-      user: updatedUser
+      message: data.responseStatus?.responseMessage || data.message || 'Tải ảnh lên thành công. Nhấn Lưu để áp dụng.',
+      avatarUrl: newAvatarUrl,
+      fileId,
+      user: currentUser
     };
   },
 
   getProfile: async (): Promise<UserPayload> => {
     const headers = await authService.getAuthHeader();
 
-    const response = await fetch(apiUrl(`authUserDetail`), { headers });
+    const response = await fetch(apiUrl(`meProfile`), { headers });
 
     const data = await response.json();
 

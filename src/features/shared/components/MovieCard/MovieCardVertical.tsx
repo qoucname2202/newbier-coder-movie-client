@@ -4,6 +4,7 @@ import {
   FaPlay,
   FaStar,
   FaHeart,
+  FaBookmark,
   FaHourglassHalf,
   FaFire,
   FaFireAlt,
@@ -16,6 +17,7 @@ import { getTaxonomyName } from '@/utils/taxonomy';
 import { cleanMovieTitle } from '@/utils/movieNormalizer';
 import { getWatchProgress } from '@/utils/watchProgress';
 import { useFavoritesStore } from '@/stores/useFavoritesStore';
+import { useBookmarksStore } from '@/stores/useBookmarksStore';
 import styles from '@/styles/MovieCards.module.css';
 
 /**
@@ -407,10 +409,15 @@ const MovieCardVertical: React.FC<MovieCardVerticalProps> = ({
   );
   const [isImageLoaded, setIsImageLoaded] = useState<boolean>(false);
 
-  // Reactive Favorite state synchronized with backend API
-  const isBookmarked = useFavoritesStore((state) => Boolean(slug) && state.favoriteSlugs.includes(slug));
+  // Reactive Favorite & Bookmark state synchronized with backend API
+  const isFavorited = useFavoritesStore((state) => Boolean(slug) && state.favoriteSlugs.includes(slug));
   const toggleFavoriteStore = useFavoritesStore((state) => state.toggleFavorite);
   const isSlugBusy = useFavoritesStore((state) => state.isSlugBusy);
+  const [favoriteLoading, setFavoriteLoading] = useState<boolean>(false);
+
+  const isMovieBookmarked = useBookmarksStore((state) => Boolean(slug) && state.bookmarkedSlugs.includes(slug));
+  const toggleBookmarkStore = useBookmarksStore((state) => state.toggleBookmark);
+  const isBookmarkBusy = useBookmarksStore((state) => state.isSlugBusy);
   const [bookmarkLoading, setBookmarkLoading] = useState<boolean>(false);
 
   // Watch progress bar detection
@@ -439,12 +446,12 @@ const MovieCardVertical: React.FC<MovieCardVerticalProps> = ({
   const friendlyGenres = extractFriendlyGenres(movie, movieOriginName);
   const rawQuality = movie.quality ? String(movie.quality).toUpperCase() : 'FHD';
 
-  const handleToggleBookmark = async (e: MouseEvent<HTMLButtonElement>): Promise<void> => {
+  const handleToggleFavorite = async (e: MouseEvent<HTMLButtonElement>): Promise<void> => {
     e.preventDefault();
     e.stopPropagation();
-    if (bookmarkLoading || !slug || isSlugBusy(slug)) return;
+    if (favoriteLoading || !slug || isSlugBusy(slug)) return;
 
-    setBookmarkLoading(true);
+    setFavoriteLoading(true);
     try {
       const parsedYear = typeof movie.year === 'number' ? movie.year : Number(movie.year);
       await toggleFavoriteStore({
@@ -456,6 +463,31 @@ const MovieCardVertical: React.FC<MovieCardVerticalProps> = ({
         poster_url: imgSrc,
         posterUrl: imgSrc,
         thumb_url: imgSrc,
+        thumbUrl: imgSrc,
+        quality: rawQuality,
+        year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : undefined
+      });
+    } catch {
+      // Graceful error fallback
+    } finally {
+      setFavoriteLoading(false);
+    }
+  };
+
+  const handleToggleBookmark = async (e: MouseEvent<HTMLButtonElement>): Promise<void> => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (bookmarkLoading || !slug || isBookmarkBusy(slug)) return;
+
+    setBookmarkLoading(true);
+    try {
+      const parsedYear = typeof movie.year === 'number' ? movie.year : Number(movie.year);
+      await toggleBookmarkStore({
+        id: String(movie._id || movie.id || ''),
+        slug,
+        name: movieName,
+        originName: movieOriginName,
+        posterUrl: imgSrc,
         thumbUrl: imgSrc,
         quality: rawQuality,
         year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : undefined
@@ -492,7 +524,7 @@ const MovieCardVertical: React.FC<MovieCardVerticalProps> = ({
         <div className={styles.posterTopFade} aria-hidden="true" />
         <div className={styles.posterBottomFade} aria-hidden="true" />
 
-        {/* Top Header: Heart Favorite Button (Strictly circular, tags removed per UI spec) */}
+        {/* Top Header: Bookmark & Favorite Heart Buttons */}
         <div className={styles.topHeaderOverlay}>
           <button
             type="button"
@@ -500,12 +532,27 @@ const MovieCardVertical: React.FC<MovieCardVerticalProps> = ({
             onClick={handleToggleBookmark}
             disabled={bookmarkLoading}
             aria-busy={bookmarkLoading}
-            aria-pressed={isBookmarked}
-            aria-label={isBookmarked ? 'Bỏ thích phim này' : 'Yêu thích phim này'}
-            title={isBookmarked ? 'Đã yêu thích' : 'Yêu thích'}
+            aria-pressed={isMovieBookmarked}
+            aria-label={isMovieBookmarked ? 'Bỏ đánh dấu phim' : 'Đánh dấu phim (Bookmark)'}
+            title={isMovieBookmarked ? 'Đã đánh dấu' : 'Đánh dấu (Bookmark)'}
+          >
+            <FaBookmark
+              className={`${styles.heartIcon} ${isMovieBookmarked ? styles.bookmarkIconActive : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
+            className={styles.favoriteBtn}
+            onClick={handleToggleFavorite}
+            disabled={favoriteLoading}
+            aria-busy={favoriteLoading}
+            aria-pressed={isFavorited}
+            aria-label={isFavorited ? 'Bỏ thích phim này' : 'Yêu thích phim này'}
+            title={isFavorited ? 'Đã yêu thích' : 'Yêu thích'}
           >
             <FaHeart
-              className={`${styles.heartIcon} ${isBookmarked ? styles.heartIconActive : ''}`}
+              className={`${styles.heartIcon} ${isFavorited ? styles.heartIconActive : ''}`}
               aria-hidden="true"
             />
           </button>
