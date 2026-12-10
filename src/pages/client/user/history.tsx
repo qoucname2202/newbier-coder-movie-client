@@ -10,6 +10,8 @@ import Link from 'next/link';
 import Navbar from '@/features/shared/components/Layout/Navbar';
 import Footer from '@/features/shared/components/Layout/Footer';
 import movieService from '@/API/services/movieService';
+import historyService, { type HistoryItem as ApiHistoryItem } from '@/API/services/historyService';
+import { getStoredAccessToken } from '@/API/services/authService';
 import {
   getAllRecentWatches,
   removeRecentWatch,
@@ -78,6 +80,38 @@ function HistoryContent({ inProfilePage = false }: { inProfilePage?: boolean }):
   const loadHistory = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
+      if (getStoredAccessToken()) {
+        const apiRes = await historyService.getUserHistory(20, 1);
+        const rows = apiRes.histories || [];
+        if (rows.length > 0) {
+          const mappedApi: HistoryItem[] = rows.map((row: ApiHistoryItem, idx: number) => {
+            const m = row.movie;
+            const progressSeconds = typeof row.progressSeconds === 'number' ? row.progressSeconds : 0;
+            const progressPercent = row.isCompleted
+              ? 100
+              : progressSeconds > 0
+                ? Math.min(95, Math.max(10, Math.round((progressSeconds / 2700) * 100)))
+                : 45;
+            const parsedTime = row.lastWatchedAt ? Date.parse(row.lastWatchedAt) : NaN;
+            return {
+              slug: m?.slug || row.movieSlug || `movie-${idx}`,
+              movieName: m?.name || row.name || 'Phim đã xem',
+              originName: m?.originName,
+              posterUrl: m?.posterUrl || m?.thumbUrl || row.poster_url || row.thumb_url || LOCAL_DEFAULT_POSTER,
+              epName: row.episodeSlug ? (row.episodeSlug === 'full' ? 'Tập Full' : row.episodeSlug) : row.episodeName || 'Tập 1',
+              epSlug: row.episodeSlug || '',
+              serverIndex: 0,
+              episodeIndex: 0,
+              progressPercent,
+              updatedAt: Number.isFinite(parsedTime) ? parsedTime : Date.now() - idx * 3600000,
+              isSampleFromApi: false
+            };
+          });
+          setHistoryItems(mappedApi);
+          return;
+        }
+      }
+
       const localWatches = getAllRecentWatches() as unknown as Array<Record<string, unknown>>;
 
       if (localWatches && localWatches.length > 0) {

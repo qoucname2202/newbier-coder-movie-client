@@ -74,13 +74,13 @@ export const endpoints = {
    * `/users/me/:param`.
    */
   history: {
-    getAll: (limit = 10, page = 1) => buildUrl(route('usersMeHistory'), { limit, page }),
+    getAll: (limit = 20, page = 1) => buildUrl(route('usersMeHistory'), { page, limit }),
     add: () => route('usersMeHistory'),
     addById: (_movieId: string) => route('usersMeHistory'),
     delete: (historyId: string) => route('usersMeHistory', historyId),
     clear: () => route('usersMeHistory'),
-    getUserHistory: (userId: string, limit = 10, page = 1) =>
-      buildUrl(route('usersHistoryByUser', userId), { limit, page })
+    getUserHistory: (userId: string, limit = 20, page = 1) =>
+      buildUrl(route('usersHistoryByUser', userId), { page, limit })
   },
   /**
    * Favorites. The paths were verified directly against the production backend
@@ -96,6 +96,12 @@ export const endpoints = {
     add: (movieSlug: string) => route('moviesFavorite', movieSlug),
     remove: (movieSlug: string) => route('moviesFavorite', movieSlug),
     check: (movieSlug: string) => buildUrl(route('usersMeFavorites'), { slug: movieSlug })
+  },
+  bookmarks: {
+    getAll: (page = 1, limit = 20) => buildUrl(route('meBookmarks'), { page, limit }),
+    add: (movieSlug: string) => route('moviesBookmark', movieSlug),
+    check: (movieSlug: string) => route('moviesBookmark', movieSlug),
+    remove: (movieSlug: string) => route('moviesBookmark', movieSlug)
   },
   search: {
     // Backend v1 has no `/search` route, the real one is `/movies/search`.

@@ -218,6 +218,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 6px;
   z-index: 3;
 }
 
@@ -365,6 +366,11 @@
 
 .heartIconActive {
   color: #ef4444;
+  transform: scale(1.08);
+}
+
+.bookmarkIconActive {
+  color: #eab308;
   transform: scale(1.08);
 }
 

@@ -728,13 +728,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const uploadAvatar = async (file: File): Promise<{ success: boolean; avatarUrl?: string; error?: string; isAccountLocked?: boolean }> => {
+  const uploadAvatar = async (file: File): Promise<{ success: boolean; avatarUrl?: string; fileId?: string; error?: string; isAccountLocked?: boolean }> => {
     try {
-      const result = await authService.uploadAvatar(file) as { user: AuthUser; avatarUrl?: string };
-      const normalized = sanitizeAndNormalizeUser(result.user) as AuthUser;
-      setMemoryUser(normalized);
-      setUser(normalized);
-      return { success: true, avatarUrl: result.avatarUrl || normalized.avatarUrl };
+      const result = await authService.uploadAvatar(file) as { user: AuthUser; avatarUrl?: string; fileId?: string };
+      return { success: true, avatarUrl: result.avatarUrl, fileId: result.fileId };
     } catch (err) {
       const error = err as { response?: { data?: { isAccountLocked?: boolean } }; message?: string };
 

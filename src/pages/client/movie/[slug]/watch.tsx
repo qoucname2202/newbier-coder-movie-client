@@ -23,6 +23,8 @@ import {
   getPinnedEpisode,
   togglePinnedEpisode
 } from '@/utils/watchProgress';
+import historyService from '@/API/services/historyService';
+import { getStoredAccessToken } from '@/API/services/authService';
 import { formatYear } from '@/utils/taxonomy';
 import { WATCH_CONFIG } from '@/config/watchConfig';
 import styles from '@/styles/MovieWatchPage.module.css';
@@ -198,15 +200,32 @@ const MovieWatchPage: React.FC<MovieWatchPageProps> = ({ initialSlug }) => {
 
   useEffect(() => {
     if (!slug || !activeEpisode) return;
+    const epSlug = (activeEpisode as { slug?: string }).slug || 'full';
     saveWatchProgress(slug, {
       serverIndex: currentServerIndex,
       episodeIndex: currentEpisodeIndex,
-      epSlug: (activeEpisode as { slug?: string }).slug,
+      epSlug,
       epName: (activeEpisode as { name?: string }).name,
       movieName: movie?.name as string | undefined,
       posterUrl: movie?.poster_url as string | undefined
     });
-  }, [slug, currentServerIndex, currentEpisodeIndex, activeEpisode, movie?.name, movie?.poster_url]);
+
+    const movieId = String((movie as Record<string, unknown> | null)?._id || (movie as Record<string, unknown> | null)?.id || '');
+    const rawServerName = (activeServer as { server_name?: unknown } | undefined | null)?.server_name;
+    const serverName =
+      typeof rawServerName === 'string' && rawServerName.trim()
+        ? rawServerName
+        : `Server #${currentServerIndex + 1}`;
+    if (movieId && getStoredAccessToken()) {
+      historyService.addToHistory({
+        movieId,
+        episodeSlug: epSlug,
+        serverName,
+        progressSeconds: 0,
+        isCompleted: false
+      }).catch(() => {});
+    }
+  }, [slug, currentServerIndex, currentEpisodeIndex, activeEpisode, activeServer, movie]);
 
   const handleSelectEpisode = useCallback((epIndex: number) => {
     setCurrentEpisodeIndex(epIndex);
