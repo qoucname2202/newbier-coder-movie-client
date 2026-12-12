@@ -109,9 +109,13 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
           const isCurrent = globalIdx === currentIndex;
 
           const rawName = (ep.name || '').trim();
-          const isPlaceholder = /^[?.…\s]+$/.test(rawName) || rawName.toLowerCase() === 'full';
+          const isPlaceholder =
+            !rawName ||
+            /^[?.…\s-]+$/.test(rawName) ||
+            rawName.toLowerCase() === 'full' ||
+            (total === 1 && !/\d/.test(rawName));
           const displayLabel = isPlaceholder
-            ? 'Tập Full'
+            ? 'FULL'
             : rawName
               ? (rawName.startsWith('Tập') ? rawName : `Tập ${rawName}`)
               : `Tập ${globalIdx + 1}`;

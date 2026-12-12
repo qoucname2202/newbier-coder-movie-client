@@ -11,7 +11,7 @@ import Navbar from '@/features/shared/components/Layout/Navbar';
 import Footer from '@/features/shared/components/Layout/Footer';
 import movieService from '@/API/services/movieService';
 import historyService, { type HistoryItem as ApiHistoryItem } from '@/API/services/historyService';
-import { getStoredAccessToken } from '@/API/services/authService';
+import { useAuth } from '@/context/AuthContext';
 import {
   getAllRecentWatches,
   removeRecentWatch,
@@ -22,6 +22,7 @@ import { FaPlay, FaTrash, FaHistory, FaSearch, FaTimes, FaFilm } from 'react-ico
 import styles from '@/styles/HistoryPage.module.css';
 
 interface HistoryItem {
+  id?: string;
   slug: string;
   movieName: string;
   originName?: string;
@@ -73,43 +74,44 @@ function normalizeApiMovieToHistory(
 }
 
 function HistoryContent({ inProfilePage = false }: { inProfilePage?: boolean }): ReactElement {
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const loadHistory = useCallback(async (): Promise<void> => {
+    if (authLoading) return;
     setLoading(true);
     try {
-      if (getStoredAccessToken()) {
+      if (isAuthenticated) {
         const apiRes = await historyService.getUserHistory(20, 1);
         const rows = apiRes.histories || [];
-        if (rows.length > 0) {
-          const mappedApi: HistoryItem[] = rows.map((row: ApiHistoryItem, idx: number) => {
-            const m = row.movie;
-            const progressSeconds = typeof row.progressSeconds === 'number' ? row.progressSeconds : 0;
-            const progressPercent = row.isCompleted
-              ? 100
-              : progressSeconds > 0
-                ? Math.min(95, Math.max(10, Math.round((progressSeconds / 2700) * 100)))
-                : 45;
-            const parsedTime = row.lastWatchedAt ? Date.parse(row.lastWatchedAt) : NaN;
-            return {
-              slug: m?.slug || row.movieSlug || `movie-${idx}`,
-              movieName: m?.name || row.name || 'Phim đã xem',
-              originName: m?.originName,
-              posterUrl: m?.posterUrl || m?.thumbUrl || row.poster_url || row.thumb_url || LOCAL_DEFAULT_POSTER,
-              epName: row.episodeSlug ? (row.episodeSlug === 'full' ? 'Tập Full' : row.episodeSlug) : row.episodeName || 'Tập 1',
-              epSlug: row.episodeSlug || '',
-              serverIndex: 0,
-              episodeIndex: 0,
-              progressPercent,
-              updatedAt: Number.isFinite(parsedTime) ? parsedTime : Date.now() - idx * 3600000,
-              isSampleFromApi: false
-            };
-          });
-          setHistoryItems(mappedApi);
-          return;
-        }
+        const mappedApi: HistoryItem[] = rows.map((row: ApiHistoryItem, idx: number) => {
+          const m = row.movie;
+          const progressSeconds = typeof row.progressSeconds === 'number' ? row.progressSeconds : 0;
+          const progressPercent = row.isCompleted
+            ? 100
+            : progressSeconds > 0
+              ? Math.min(95, Math.max(10, Math.round((progressSeconds / 2700) * 100)))
+              : 45;
+          const parsedTime = row.lastWatchedAt ? Date.parse(row.lastWatchedAt) : NaN;
+          return {
+            id: row.id || row._id,
+            slug: m?.slug || row.movieSlug || `movie-${idx}`,
+            movieName: m?.name || row.name || 'Phim đã xem',
+            originName: m?.originName,
+            posterUrl: m?.posterUrl || m?.thumbUrl || row.poster_url || row.thumb_url || LOCAL_DEFAULT_POSTER,
+            epName: row.episodeSlug ? (row.episodeSlug === 'full' ? 'FULL' : row.episodeSlug) : row.episodeName || 'FULL',
+            epSlug: row.episodeSlug || '',
+            serverIndex: 0,
+            episodeIndex: 0,
+            progressPercent,
+            updatedAt: Number.isFinite(parsedTime) ? parsedTime : Date.now() - idx * 3600000,
+            isSampleFromApi: false
+          };
+        });
+        setHistoryItems(mappedApi);
+        return;
       }
 
       const localWatches = getAllRecentWatches() as unknown as Array<Record<string, unknown>>;
@@ -146,7 +148,7 @@ function HistoryContent({ inProfilePage = false }: { inProfilePage?: boolean }):
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [authLoading, isAuthenticated]);
 
   useEffect(() => {
     loadHistory();
@@ -178,14 +180,18 @@ function HistoryContent({ inProfilePage = false }: { inProfilePage?: boolean }):
     return () => window.removeEventListener('watchProgressUpdated', handleWatchUpdate);
   }, [loadHistory]);
 
-  const handleDeleteItem = (e: MouseEvent<HTMLButtonElement>, slug: string): void => {
+  const handleDeleteItem = async (e: MouseEvent<HTMLButtonElement>, slug: string): Promise<void> => {
     e.preventDefault();
     e.stopPropagation();
+    const target = historyItems.find((item) => item.slug === slug);
     removeRecentWatch(slug);
     setHistoryItems((prev) => prev.filter((item) => item.slug !== slug));
+    if (isAuthenticated && target?.id) {
+      await historyService.deleteHistory(target.id).catch(() => {});
+    }
   };
 
-  const handleClearAll = (): void => {
+  const handleClearAll = async (): Promise<void> => {
     if (historyItems.length === 0) return;
     if (
       window.confirm(
@@ -194,6 +200,9 @@ function HistoryContent({ inProfilePage = false }: { inProfilePage?: boolean }):
     ) {
       clearAllRecentWatches();
       setHistoryItems([]);
+      if (isAuthenticated) {
+        await historyService.clearAllHistory().catch(() => {});
+      }
     }
   };
 
