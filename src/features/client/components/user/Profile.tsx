@@ -293,37 +293,33 @@ const ProfilePage: React.FC = () => {
   ]);
 
   /**
-   * Saves editable profile fields (`username` and pending `avatarUrl`) via `PATCH /api/v1/me/profile`.
+   * Saves pending `avatarUrl` via `PATCH /api/v1/me/profile` (body contains only `avatarUrl`).
    * Locked while avatar is uploading and guarded against double submission.
    */
-  const handleSaveProfile = async (e: FormEvent): Promise<void> => {
-    e.preventDefault();
-    if (uploadingAvatar || savingProfile || saveInFlightRef.current) return;
+  const commitProfileSave = async (): Promise<boolean> => {
+    if (uploadingAvatar || savingProfile || saveInFlightRef.current) return false;
 
-    const trimmedUsername = username.trim();
-
-    if (trimmedUsername.length < 3) {
-      toast.warning('Username phải có ít nhất 3 ký tự', {
+    if (pendingAvatarUrl === undefined) {
+      toast.info('Không có thay đổi ảnh đại diện mới để lưu', {
+        toastId: 'profile-no-changes',
         position: 'top-right',
-        autoClose: 3000,
+        autoClose: 2500,
         theme: 'dark'
       });
-      return;
+      return true;
     }
 
     try {
       saveInFlightRef.current = true;
       setSavingProfile(true);
       const payload: ProfileData = {
-        username: trimmedUsername,
-        ...(pendingAvatarUrl !== undefined ? { avatarUrl: pendingAvatarUrl } : {}),
-        ...(pendingFileId ? { fileId: pendingFileId } : {})
+        avatarUrl: pendingAvatarUrl
       };
       const result = await updateProfile(payload);
       if (result.success) {
         if (result.user) {
           applyUserSchemaToForm(result.user);
-        } else if (pendingAvatarUrl !== undefined) {
+        } else {
           const finalAvatar = pendingAvatarUrl || '';
           setSavedAvatarUrl(finalAvatar);
           setAvatarUrl(finalAvatar || '/img/user-avatar.png');
@@ -336,22 +332,50 @@ const ProfilePage: React.FC = () => {
           autoClose: 3000,
           theme: 'dark'
         });
-      } else {
-        toast.error(result.error || 'Cập nhật thông tin thất bại');
+        return true;
       }
+      toast.error(result.error || 'Cập nhật thông tin thất bại');
+      return false;
     } catch (err) {
       const eObj = err as Error;
       toast.error(eObj.message || 'Có lỗi xảy ra khi lưu thông tin');
+      return false;
     } finally {
       saveInFlightRef.current = false;
       setSavingProfile(false);
     }
   };
 
+  const handleSaveProfile = async (e: FormEvent): Promise<void> => {
+    e.preventDefault();
+    await commitProfileSave();
+  };
+
   /**
-   * Uploads a new avatar image and holds the returned URL in pending state.
-   * The new avatar is only committed to the database when the user clicks Save.
-   * On error, the previous avatar and form inputs remain intact for retry.
+   * Guards tab switching when there is an unsaved uploaded avatar:
+   * prompts the user to save now or revert back to the previous avatar.
+   */
+  const handleSwitchTab = async (nextTab: ProfileTab): Promise<void> => {
+    if (nextTab === activeTab) return;
+    if (activeTab === 'overview' && pendingAvatarUrl !== undefined) {
+      const shouldSave = window.confirm(
+        'Bạn đã tải lên ảnh đại diện mới nhưng chưa lưu thông tin. Nhấn OK để lưu thông tin ngay, hoặc Cancel để hoàn tác về ảnh cũ.'
+      );
+      if (shouldSave) {
+        const saved = await commitProfileSave();
+        if (!saved) return;
+      } else {
+        setPendingAvatarUrl(undefined);
+        setPendingFileId(undefined);
+        setAvatarUrl(savedAvatarUrl || '/img/user-avatar.png');
+      }
+    }
+    setActiveTab(nextTab);
+  };
+
+  /**
+   * Uploads a new avatar image and holds the returned URL in pending state silently
+   * until the user clicks Save. On error, keeps the old avatar intact for retry.
    */
   const handleAvatarFileChange = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = e.target.files?.[0];
@@ -379,12 +403,6 @@ const ProfilePage: React.FC = () => {
         setPendingAvatarUrl(res.avatarUrl);
         setPendingFileId(res.fileId);
         setAvatarUrl(res.avatarUrl);
-        toast.info('Đã tải ảnh lên thành công. Hãy nhấn "Lưu Thông Tin" để lưu vào hồ sơ!', {
-          toastId: 'avatar-upload-pending',
-          position: 'top-right',
-          autoClose: 4000,
-          theme: 'dark'
-        });
       } else {
         setAvatarUrl(previousPreview);
         toast.error(res.error || 'Tải lên ảnh đại diện thất bại. Bạn có thể thử lại.');
@@ -503,12 +521,96 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  // Handle Logout
-  const handleLogout = async (): Promise<void> => {
-    if (window.confirm('Bạn có chắc chắn muốn đăng xuất tài khoản?')) {
-      await logout();
-      router.push('/');
-    }
+  // Handle Logout with react-toastify confirmation popup
+  const handleLogout = (): void => {
+    toast(
+      ({ closeToast }) => (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            padding: '4px 2px',
+            minWidth: '270px'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '10px',
+                background: 'rgba(239, 68, 68, 0.16)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                color: '#f87171',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
+              <FaSignOutAlt size={15} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#ffffff' }}>
+                Xác nhận đăng xuất
+              </div>
+              <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '2px' }}>
+                Bạn có chắc chắn muốn đăng xuất tài khoản?
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={closeToast}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '8px',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                background: 'rgba(255, 255, 255, 0.06)',
+                color: '#e2e8f0',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                closeToast();
+                await logout();
+                router.push('/');
+              }}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#ef4444',
+                color: '#ffffff',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(239, 68, 68, 0.35)'
+              }}
+            >
+              Đăng Xuất
+            </button>
+          </div>
+        </div>
+      ),
+      {
+        toastId: 'logout-confirm-toast',
+        position: 'top-center',
+        autoClose: false,
+        closeOnClick: false,
+        draggable: false,
+        theme: 'dark'
+      }
+    );
   };
 
   const formattedJoinDate = useMemo(() => {
@@ -624,26 +726,14 @@ const ProfilePage: React.FC = () => {
             <div className={styles.heroActions} style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                className={styles.viewAllLink}
-                onClick={() => setActiveTab('bookmarks')}
+                className={styles.heroBtnBookmark}
+                onClick={() => handleSwitchTab('bookmarks')}
                 title="Xem danh sách phim đã đánh dấu (Bookmark)"
               >
                 <FaBookmark />
-                <span>Xem danh sách Bookmark ({bookmarks.length})</span>
+                <span>Xem danh sách Bookmark</span>
+                <span className={styles.heroBtnBookmarkCount}>{bookmarks.length}</span>
               </button>
-
-              {(savedAvatarUrl || (avatarUrl && avatarUrl !== '/img/user-avatar.png')) && (
-                <button
-                  type="button"
-                  className={styles.viewAllLink}
-                  onClick={handleRemoveAvatar}
-                  disabled={removingAvatar || uploadingAvatar || savingProfile}
-                  title="Xóa ảnh đại diện và dùng ảnh mặc định"
-                >
-                  {removingAvatar ? <FaSpinner className={styles.spinner} /> : <FaTrash size={12} />}
-                  <span>Xóa Avatar</span>
-                </button>
-              )}
 
               <button
                 type="button"
@@ -659,7 +749,7 @@ const ProfilePage: React.FC = () => {
 
           {/* Telemetry Counter Ribbon */}
           <div className={styles.statsStrip}>
-            <div className={styles.statItem} onClick={() => setActiveTab('history')} role="button" tabIndex={0}>
+            <div className={styles.statItem} onClick={() => handleSwitchTab('history')} role="button" tabIndex={0}>
               <div className={styles.statIconBox}>
                 <FaFilm />
               </div>
@@ -669,7 +759,7 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            <div className={styles.statItem} onClick={() => setActiveTab('favorites')} role="button" tabIndex={0}>
+            <div className={styles.statItem} onClick={() => handleSwitchTab('favorites')} role="button" tabIndex={0}>
               <div className={`${styles.statIconBox} ${styles.statIconHeart}`}>
                 <FaHeart />
               </div>
@@ -679,7 +769,7 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            <div className={styles.statItem} onClick={() => setActiveTab('bookmarks')} role="button" tabIndex={0}>
+            <div className={styles.statItem} onClick={() => handleSwitchTab('bookmarks')} role="button" tabIndex={0}>
               <div className={`${styles.statIconBox} ${styles.statIconBookmark}`}>
                 <FaBookmark />
               </div>
@@ -689,7 +779,7 @@ const ProfilePage: React.FC = () => {
               </div>
             </div>
 
-            <div className={styles.statItem} onClick={() => setActiveTab('watchlist')} role="button" tabIndex={0}>
+            <div className={styles.statItem} onClick={() => handleSwitchTab('watchlist')} role="button" tabIndex={0}>
               <div className={`${styles.statIconBox} ${styles.statIconBookmark}`}>
                 <FaBookmark />
               </div>
@@ -716,7 +806,7 @@ const ProfilePage: React.FC = () => {
           <button
             type="button"
             className={`${styles.tabBtn} ${activeTab === 'overview' ? styles.tabBtnActive : ''}`}
-            onClick={() => setActiveTab('overview')}
+            onClick={() => handleSwitchTab('overview')}
           >
             <FaUser />
             <span>Thông Tin Cá Nhân</span>
@@ -725,7 +815,7 @@ const ProfilePage: React.FC = () => {
           <button
             type="button"
             className={`${styles.tabBtn} ${activeTab === 'favorites' ? styles.tabBtnActive : ''}`}
-            onClick={() => setActiveTab('favorites')}
+            onClick={() => handleSwitchTab('favorites')}
           >
             <FaHeart />
             <span>Phim Yêu Thích</span>
@@ -735,7 +825,7 @@ const ProfilePage: React.FC = () => {
           <button
             type="button"
             className={`${styles.tabBtn} ${activeTab === 'bookmarks' ? styles.tabBtnActive : ''}`}
-            onClick={() => setActiveTab('bookmarks')}
+            onClick={() => handleSwitchTab('bookmarks')}
           >
             <FaBookmark />
             <span>Bookmark</span>
@@ -745,7 +835,7 @@ const ProfilePage: React.FC = () => {
           <button
             type="button"
             className={`${styles.tabBtn} ${activeTab === 'watchlist' ? styles.tabBtnActive : ''}`}
-            onClick={() => setActiveTab('watchlist')}
+            onClick={() => handleSwitchTab('watchlist')}
           >
             <FaBookmark />
             <span>Xem Sau</span>
@@ -755,7 +845,7 @@ const ProfilePage: React.FC = () => {
           <button
             type="button"
             className={`${styles.tabBtn} ${activeTab === 'history' ? styles.tabBtnActive : ''}`}
-            onClick={() => setActiveTab('history')}
+            onClick={() => handleSwitchTab('history')}
           >
             <FaHistory />
             <span>Lịch Sử Xem</span>
@@ -765,7 +855,7 @@ const ProfilePage: React.FC = () => {
           <button
             type="button"
             className={`${styles.tabBtn} ${activeTab === 'security' ? styles.tabBtnActive : ''}`}
-            onClick={() => setActiveTab('security')}
+            onClick={() => handleSwitchTab('security')}
           >
             <FaShieldAlt />
             <span>Bảo Mật & Mật Khẩu</span>
@@ -898,23 +988,6 @@ const ProfilePage: React.FC = () => {
                   </>
                 )}
               </div>
-
-              {pendingAvatarUrl !== undefined && (
-                <div className="mb-3 px-3 py-2 rounded border border-warning bg-dark text-warning small d-flex align-items-center justify-content-between gap-2">
-                  <span>Ảnh đại diện mới đã tải lên. Nhấn <strong>Lưu Thông Tin</strong> để áp dụng vào tài khoản.</span>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-light"
-                    onClick={() => {
-                      setPendingAvatarUrl(undefined);
-                      setPendingFileId(undefined);
-                      setAvatarUrl(savedAvatarUrl || '/img/user-avatar.png');
-                    }}
-                  >
-                    Hoàn tác
-                  </button>
-                </div>
-              )}
 
               <div className={styles.formSubmitRow}>
                 <button

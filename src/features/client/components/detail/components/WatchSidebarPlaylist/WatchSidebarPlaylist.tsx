@@ -135,9 +135,17 @@ const WatchSidebarPlaylist: React.FC<WatchSidebarPlaylistProps> = ({
               const actualIndex = activeGroupIndex * GROUP_SIZE + localIdx;
               const isPlaying = actualIndex === currentEpisodeIndex;
               const isPinned = actualIndex === pinnedEpisodeIndex;
-              const epLabel = ep.name?.toLowerCase().startsWith('tập')
-                ? ep.name
-                : `Tập ${ep.name || actualIndex + 1}`;
+              const rawEpName = (ep.name || '').trim();
+              const isPlaceholderEp =
+                !rawEpName ||
+                /^[?.…\s-]+$/.test(rawEpName) ||
+                rawEpName.toLowerCase() === 'full' ||
+                (totalEpisodes === 1 && !/\d/.test(rawEpName));
+              const epLabel = isPlaceholderEp
+                ? 'FULL'
+                : rawEpName.toLowerCase().startsWith('tập')
+                  ? rawEpName
+                  : `Tập ${rawEpName}`;
 
               return (
                 <button

@@ -875,21 +875,11 @@ const authService = {
   updateProfile: async (profileData: ProfileData): Promise<{ success: boolean; message: string; user: UserPayload }> => {
     const headers = await authService.getAuthHeader();
 
-    const updateData: Record<string, unknown> = {};
-    if (typeof profileData.username === 'string' && profileData.username.trim()) {
-      updateData.username = profileData.username.trim();
-    }
+    const updateData: { avatarUrl?: string | null } = {};
     if (profileData.avatarUrl === null) {
       updateData.avatarUrl = null;
     } else if (typeof profileData.avatarUrl === 'string' && profileData.avatarUrl.trim()) {
-      const trimmedUrl = profileData.avatarUrl.trim();
-      updateData.avatarUrl = trimmedUrl;
-    }
-    if (typeof profileData.fileId === 'string' && profileData.fileId.trim()) {
-      updateData.fileId = profileData.fileId.trim();
-    }
-    if (typeof profileData.fullName === 'string' && profileData.fullName.trim()) {
-      updateData.fullname = profileData.fullName.trim();
+      updateData.avatarUrl = profileData.avatarUrl.trim();
     }
 
     const response = await fetch(apiUrl(`meProfile`), {
@@ -946,7 +936,6 @@ const authService = {
       {
         ...currentUser,
         ...responseUser,
-        ...(updateData.username ? { username: updateData.username } : {}),
         ...(clearedAvatar
           ? { avatarUrl: null, avatar: undefined }
           : typeof updateData.avatarUrl === 'string'
