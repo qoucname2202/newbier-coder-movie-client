@@ -52,6 +52,7 @@ export const AP = {
   moviesByCountry: '/countries/{0}/movies',
   moviesByFormat: '/formats/{0}/movies',
   moviesByYear: '/years/{0}/movies',
+  categoriesList: '/categories',
   categoriesBySlugMovies: '/categories/{0}/movies',
   actorsList: '/actors',
   actorsDetail: '/actors/{0}',

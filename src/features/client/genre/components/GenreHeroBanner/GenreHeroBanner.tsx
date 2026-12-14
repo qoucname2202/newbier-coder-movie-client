@@ -1,128 +1,112 @@
 /**
  * @file GenreHeroBanner.tsx
- * @description Immersive cinematic hero section showcasing genre title, dynamic ambient glow,
- * curated description, live metrics, and horizontal sub-genre switcher pills.
+ * @description Compact, glassmorphic genre header displaying breadcrumb, genre title,
+ * 1-line description, live movie count, and interactive category switcher with loading feedback.
  */
 
 import React from 'react';
 import Link from 'next/link';
 import { GenreThemeConfig } from '../../types/genre.types';
 import { TAXONOMY_CATEGORIES } from '@/config/taxonomyConfig';
-import { FaFilm, FaTv, FaStar, FaCompass, FaHome } from 'react-icons/fa';
+import { useClientCategories } from '@/features/client/categories/hooks/useClientCategories';
+import { FaHome, FaFilm, FaStar, FaSpinner } from 'react-icons/fa';
 import styles from './GenreHeroBanner.module.css';
 
 export interface GenreHeroBannerProps {
   themeConfig: GenreThemeConfig;
   totalMovies: number;
   currentSlug: string;
+  isLoading?: boolean;
 }
 
 const GenreHeroBanner: React.FC<GenreHeroBannerProps> = ({
   themeConfig,
   totalMovies,
-  currentSlug
+  currentSlug,
+  isLoading = false
 }) => {
-  const categoryList = Object.values(TAXONOMY_CATEGORIES);
+  const { categories: dynamicCategories } = useClientCategories();
+
+  const categoryList =
+    dynamicCategories.length > 0
+      ? dynamicCategories.map((c) => ({ slug: c.slug, nameVi: c.name }))
+      : Object.values(TAXONOMY_CATEGORIES).map((c) => ({ slug: c.slug, nameVi: c.nameVi }));
+
+  const matchedDynamic = dynamicCategories.find((c) => c.slug === currentSlug);
+  const displayTitle = matchedDynamic?.name || themeConfig.title;
 
   return (
     <section
       className={styles.heroWrapper}
       style={{
-        // Inject dynamic theme colors into CSS custom properties
         ['--genre-accent-color' as string]: themeConfig.accentColor,
         ['--genre-accent-glow' as string]: themeConfig.glowColor
       }}
-      aria-label={`Chủ đề phim ${themeConfig.title}`}
+      aria-label={`Chủ đề phim ${displayTitle}`}
     >
       <div className={styles.ambientGlow} aria-hidden="true" />
-      <div className={styles.meshGrid} aria-hidden="true" />
 
       <div className={styles.container}>
-        {/* Breadcrumb Navigation */}
+        {/* Breadcrumb */}
         <nav className={styles.breadcrumbNav} aria-label="Đường dẫn trang">
           <Link href="/" className={styles.breadcrumbLink}>
             <FaHome className={styles.homeIcon} />
             <span>Trang Chủ</span>
           </Link>
           <span className={styles.breadcrumbSeparator}>/</span>
-          <Link href="/search" className={styles.breadcrumbLink}>
-            Chủ Đề
-          </Link>
+          <span className={styles.breadcrumbMuted}>Chủ Đề</span>
           <span className={styles.breadcrumbSeparator}>/</span>
           <span className={styles.breadcrumbActive} aria-current="page">
-            {themeConfig.title}
+            {displayTitle}
           </span>
         </nav>
 
-        {/* Hero Header Body */}
-        <div className={styles.headerContent}>
-          <div className={styles.badgeRow}>
-            <span className={styles.genreBadge}>
-              <span className={styles.badgePulseDot} />
-              {themeConfig.badge}
-            </span>
-            <span className={styles.exclusiveBadge}>
-              CINEMA EXCLUSIVE
-            </span>
+        {/* Genre Info Header Row */}
+        <div className={styles.infoRow}>
+          <div className={styles.titleBlock}>
+            <div className={styles.titleLine}>
+              <h1 className={styles.genreTitle}>{displayTitle}</h1>
+              {isLoading && (
+                <span className={styles.loadingChip} aria-live="polite">
+                  <FaSpinner className={styles.spinnerIcon} size={11} />
+                  <span>Đang tải...</span>
+                </span>
+              )}
+            </div>
+            <p className={styles.genreTagline}>{themeConfig.tagline}</p>
           </div>
 
-          <h1 className={styles.genreTitle}>
-            {themeConfig.title}
-          </h1>
-
-          <p className={styles.genreTagline}>
-            {themeConfig.tagline}
-          </p>
-
-          {/* Quick Metrics Strip */}
-          <div className={styles.statsStrip}>
-            <div className={styles.statItem}>
-              <FaFilm className="text-secondary" />
-              <span>Kho phim:</span>
-              <strong className={styles.statHighlight}>
-                {totalMovies > 0 ? `${totalMovies}+ Tác phẩm` : 'Đang cập nhật'}
-              </strong>
-            </div>
-
-            <div className={styles.statItem}>
-              <FaStar style={{ color: '#fbbf24' }} />
-              <span>Chất lượng:</span>
-              <strong className={styles.statHighlight}>4K UHD & FHD</strong>
-            </div>
-
-            <div className={styles.statItem}>
-              <FaTv className="text-secondary" />
-              <span>Định dạng:</span>
-              <strong className={styles.statHighlight}>Vietsub & Thuyết minh</strong>
-            </div>
+          <div className={styles.metaGlassBar}>
+            <span className={styles.metaItem}>
+              <FaFilm size={12} className={styles.metaIcon} aria-hidden="true" />
+              <strong>{isLoading ? '...' : totalMovies}</strong> tác phẩm
+            </span>
+            <span className={styles.metaDivider} aria-hidden="true">•</span>
+            <span className={styles.metaItem}>
+              <FaStar size={12} style={{ color: '#fbbf24' }} aria-hidden="true" />
+              HD / 4K
+            </span>
+            <span className={styles.metaDivider} aria-hidden="true">•</span>
+            <span className={styles.metaItem}>Vietsub & T.Minh</span>
           </div>
         </div>
 
-        {/* Sub-Genre Quick Switcher Rail */}
-        <div className={styles.subGenreRail}>
-          <div className={styles.railHeader}>
-            <h2 className={styles.railTitle}>
-              <FaCompass className="me-2" style={{ color: themeConfig.accentColor }} />
-              Khám Phá Các Chủ Đề Khác
-            </h2>
-          </div>
-
-          <div className={styles.pillsContainer} role="tablist" aria-label="Chuyển đổi chủ đề phim nhanh">
-            {categoryList.map((cat) => {
-              const isActive = cat.slug === currentSlug;
-              return (
-                <Link
-                  key={cat.slug}
-                  href={`/genre/${cat.slug}`}
-                  className={`${styles.genrePill} ${isActive ? styles.genrePillActive : ''}`}
-                  role="tab"
-                  aria-selected={isActive}
-                >
-                  <span>{cat.nameVi}</span>
-                </Link>
-              );
-            })}
-          </div>
+        {/* Horizontal Category Switcher */}
+        <div className={styles.pillsContainer} role="tablist" aria-label="Chuyển đổi chủ đề phim nhanh">
+          {categoryList.map((cat) => {
+            const isActive = cat.slug === currentSlug;
+            return (
+              <Link
+                key={cat.slug}
+                href={`/genre/${cat.slug}`}
+                className={`${styles.genrePill} ${isActive ? styles.genrePillActive : ''}`}
+                role="tab"
+                aria-selected={isActive}
+              >
+                {cat.nameVi}
+              </Link>
+            );
+          })}
         </div>
       </div>
     </section>

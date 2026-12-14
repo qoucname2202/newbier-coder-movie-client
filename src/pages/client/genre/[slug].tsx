@@ -77,6 +77,7 @@ const GenrePage: React.FC = () => {
           themeConfig={themeConfig}
           totalMovies={total}
           currentSlug={slugString}
+          isLoading={isLoading}
         />
 
         {/* Floating Filter & Sorting Toolbar */}
@@ -143,7 +144,12 @@ const GenrePage: React.FC = () => {
 
         .genre-content-container {
           position: relative;
-          min-height: 50vh;
+          width: 100%;
+          min-height: calc(100vh - 280px);
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-start;
+          align-items: stretch;
           padding-bottom: 3rem;
         }
 
