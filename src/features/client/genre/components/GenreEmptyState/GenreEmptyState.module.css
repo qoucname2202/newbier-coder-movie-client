@@ -1,131 +1,271 @@
-/* GenreEmptyState.module.css */
+/* GenreEmptyState.module.css - Vivid Minimal-Text Glassmorphism UI */
 
+.emptySection {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: clamp(380px, calc(100vh - 320px), 560px);
+  margin: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem 1.25rem;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.glassStage {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Vibrant ambient orbs behind the frosted glass */
+.orbPrimary {
+  position: absolute;
+  top: -36px;
+  left: -28px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.55) 0%, rgba(239, 68, 68, 0) 70%);
+  filter: blur(28px);
+  pointer-events: none;
+  animation: orbFloatA 7s ease-in-out infinite alternate;
+}
+
+.orbSecondary {
+  position: absolute;
+  bottom: -40px;
+  right: -24px;
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.42) 0%, rgba(129, 140, 248, 0) 70%);
+  filter: blur(32px);
+  pointer-events: none;
+  animation: orbFloatB 8.5s ease-in-out infinite alternate;
+}
+
+@keyframes orbFloatA {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(18px, 14px) scale(1.08);
+  }
+}
+
+@keyframes orbFloatB {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(-18px, -14px) scale(1.1);
+  }
+}
+
+/* Frosted Glass Card */
 .emptyContainer {
-  max-width: 680px;
-  margin: 4rem auto;
-  padding: 3rem 2rem;
-  background: rgba(22, 27, 34, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 2.6rem 2rem 2.2rem;
+  border-radius: 26px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.03) 55%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
-  backdrop-filter: blur(12px);
+  box-sizing: border-box;
+}
+
+/* Animated Glass Visual Centerpiece */
+.visualStage {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+}
+
+.glassRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  transform: rotate(10deg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .iconCircle {
+  position: relative;
+  z-index: 1;
   width: 72px;
   height: 72px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.32) 0%, rgba(56, 189, 248, 0.22) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.sparkleDotTop,
+.sparkleDotBottom {
+  position: absolute;
   border-radius: 50%;
-  background: rgba(229, 9, 20, 0.1);
-  border: 1px solid rgba(229, 9, 20, 0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 1.5rem;
-  color: #e50914;
+  background: #fde047;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.8);
 }
 
+.sparkleDotTop {
+  width: 8px;
+  height: 8px;
+  top: 4px;
+  right: 2px;
+}
+
+.sparkleDotBottom {
+  width: 6px;
+  height: 6px;
+  bottom: 8px;
+  left: 4px;
+  background: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+}
+
+/* Minimal Typography */
 .emptyTitle {
-  font-size: 1.5rem;
-  font-weight: 700;
+  margin: 0 0 0.45rem;
+  font-size: clamp(1.2rem, 2.3vw, 1.5rem);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
   color: #ffffff;
-  margin-bottom: 0.75rem;
+  text-align: center;
 }
 
-.emptyDescription {
-  font-size: 0.95rem;
-  line-height: 1.6;
-  color: #94a3b8;
-  margin-bottom: 2rem;
+.emptySubtitle {
+  margin: 0 0 1.5rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: rgba(226, 232, 240, 0.72);
+  text-align: center;
 }
 
+/* Glass Action Buttons */
 .actionRow {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
-  margin-bottom: 2.5rem;
+  margin-bottom: 0;
 }
 
-.resetButton {
+.primaryButton {
   display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: #e50914;
-  color: #ffffff;
-  border: none;
-  font-size: 0.9rem;
-  font-weight: 600;
-  padding: 0.65rem 1.4rem;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(229, 9, 20, 0.3);
-}
-
-.resetButton:hover {
-  background: #f40612;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(229, 9, 20, 0.45);
-}
-
-.exploreButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  font-size: 0.9rem;
-  font-weight: 600;
-  padding: 0.65rem 1.4rem;
-  border-radius: 10px;
-  text-decoration: none;
-  transition: all 0.2s ease;
-}
-
-.exploreButton:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.25);
-  transform: translateY(-2px);
-}
-
-/* Suggestion tags below */
-.suggestionWrapper {
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  padding-top: 1.5rem;
-}
-
-.suggestionHeading {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #64748b;
-  margin-bottom: 1rem;
-}
-
-.chipsContainer {
-  display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.chip {
-  font-size: 0.8rem;
-  color: #94a3b8;
-  background: rgba(30, 41, 59, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 0.35rem 0.85rem;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.92) 0%, rgba(220, 38, 38, 0.88) 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 0.68rem 1.4rem;
   border-radius: 9999px;
   text-decoration: none;
-  transition: all 0.2s ease;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 24px rgba(239, 68, 68, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 
-.chip:hover {
+.primaryButton:hover {
   color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(51, 65, 85, 0.8);
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(239, 68, 68, 0.5);
+}
+
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.88rem;
+  font-weight: 600;
+  padding: 0.68rem 1.35rem;
+  border-radius: 9999px;
+  text-decoration: none;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.secondaryButton:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 640px) {
+  .emptySection {
+    padding: 1.5rem 0.9rem 2.75rem;
+  }
+
+  .emptyContainer {
+    padding: 2rem 1.25rem 1.75rem;
+    border-radius: 22px;
+  }
+
+  .visualStage {
+    width: 82px;
+    height: 82px;
+  }
+
+  .iconCircle {
+    width: 62px;
+    height: 62px;
+  }
+}
+
+@media (max-width: 420px) {
+  .actionRow {
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .primaryButton,
+  .secondaryButton {
+    width: 100%;
+  }
 }

@@ -140,9 +140,11 @@ export function useGenreMovies({
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    // Reset pagination state
+    // Reset pagination state & clear stale items immediately when switching genre
     isFetchingRef.current = true;
     setIsLoading(true);
+    setMovies([]);
+    setTotal(0);
     setIsLoadingMore(false);
     setIsError(false);
     setErrorMessage(null);

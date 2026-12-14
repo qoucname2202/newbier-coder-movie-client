@@ -46,6 +46,8 @@ import { apiPath } from '@/config/apiPaths';
 import { useClientYears } from '@/features/client/years/hooks/useClientYears';
 import { CLIENT_YEAR_CONSTANTS } from '@/constants/clientYearConstants';
 import { useClientCountries } from '@/features/client/countries';
+import { useClientCategories } from '@/features/client/categories/hooks/useClientCategories';
+import { CLIENT_CATEGORY_CONSTANTS } from '@/constants/clientCategoryConstants';
 import {
   MAIN_NAV_ITEMS,
   NAVBAR_SEARCH_CONFIG
@@ -243,6 +245,7 @@ const Navbar: React.FC = () => {
     refresh: refreshYears
   } = useClientYears();
   const { countries: activeCountries } = useClientCountries();
+  const { categories: activeCategories } = useClientCategories();
   const dropdownCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Dual Search Dropdown States
@@ -960,6 +963,14 @@ const Navbar: React.FC = () => {
                           name: c.name,
                           href: `/quoc-gia/${c.slug}`,
                         })))
+                  : isGenres
+                  ? (activeCategories && activeCategories.length > 0
+                      ? activeCategories.map((cat) => ({
+                          slug: cat.slug,
+                          name: cat.name,
+                          href: CLIENT_CATEGORY_CONSTANTS.ROUTES.buildCategoryMoviesHref(cat.slug),
+                        }))
+                      : navItem.items || [])
                   : navItem.items || [];
                 const popoverClass = isGenres
                   ? 'genres-popover'

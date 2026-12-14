@@ -6,11 +6,10 @@
 
 import { GenreMovieItem, GenrePaginatedResponse, GenreQueryParams } from '../types/genre.types';
 import { resolveCategoryTaxonomy } from '@/config/taxonomyConfig';
-import { apiUrl, apiPath } from '@/config/apiPaths';
 import { pickMovieImage } from '@/utils/imageSource';
-import { safeFetchJson, extractMovieList, RawMovie } from '@/API/services/movieService';
 import { LOCAL_DEFAULT_POSTER } from '@/config/movieFallbackConfig';
 import { GENRE_PAGE_SIZE } from '../constants/genreThemeConstants';
+import { categoryClientService } from '@/features/client/categories/services/categoryClientService';
 
 /**
  * Normalizes an arbitrary backend movie entity into a clean `GenreMovieItem`.
@@ -133,147 +132,45 @@ export class GenreService implements IGenreService {
       : [slug];
 
     // -------------------------------------------------------------------------
-    // Tier 1: Query `/movies/search` with category parameter
+    // Tier 1: Query `GET /api/v1/categories/{slug}/movies?page=...&limit=...`
+    // When the API responds cleanly (even with 0 movies), return immediately so
+    // empty categories display the dedicated empty state instead of mock/search data.
     // -------------------------------------------------------------------------
     for (const backendSlug of backendCandidates) {
       try {
-        const queryParams = new URLSearchParams();
-        queryParams.append('q', '');
-        queryParams.append('page', String(page));
-        queryParams.append('size', String(limit));
-        queryParams.append('category', backendSlug);
+        const categoryRes = await categoryClientService.getCategoryMovies(
+          backendSlug,
+          page,
+          limit,
+          signal
+        );
+        let normalized = categoryRes.items.map((item) =>
+          normalizeGenreMovie(item as unknown as Record<string, unknown>)
+        );
+        normalized = filterMovieListByType(normalized, formatType);
+        normalized = sortMovieList(normalized, sort);
 
-        if (formatType && formatType !== 'all') {
-          queryParams.append('type', formatType);
-        }
-        if (sort) {
-          queryParams.append('sort', sort);
-        }
-
-        const endpoint = `${apiUrl('moviesSearch')}?${queryParams.toString()}`;
-        const searchEnvelope = await safeFetchJson<Record<string, unknown>>(endpoint, { signal }, null);
-
-        if (searchEnvelope) {
-          const rawItems = extractMovieList(searchEnvelope) || (searchEnvelope.hits as RawMovie[]) || [];
-          if (Array.isArray(rawItems) && rawItems.length > 0) {
-            const normalizedItems = rawItems.map((item) => normalizeGenreMovie(item as Record<string, unknown>));
-
-            const total = Number(
-              searchEnvelope.total ||
-              (searchEnvelope.responseData as { total?: number })?.total ||
-              (searchEnvelope.data as { total?: number })?.total ||
-              (page * limit + (rawItems.length === limit ? limit : 0))
-            );
-
-            const hasMore = rawItems.length >= limit && (total ? page * limit < total : true);
-
-            return {
-              items: normalizedItems,
-              total: Math.max(total, normalizedItems.length),
-              page,
-              limit,
-              hasMore,
-              source: 'api'
-            };
-          }
-        }
+        return {
+          items: normalized,
+          total: categoryRes.total,
+          page: categoryRes.page,
+          limit: categoryRes.limit,
+          hasMore: categoryRes.hasNext,
+          source: 'api'
+        };
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') throw err;
-        // Continue to next tier on non-abort failure
+        // Continue to fallback only on transport/unexpected error
       }
     }
 
-    // -------------------------------------------------------------------------
-    // Tier 2: Query `/categories/{slug}/movies`
-    // -------------------------------------------------------------------------
-    for (const backendSlug of backendCandidates) {
-      try {
-        const categoryEndpoint = `${apiPath('categoriesBySlugMovies', encodeURIComponent(backendSlug))}?page=${page}&limit=${limit}`;
-        const rawEnvelope = await safeFetchJson<Record<string, unknown>>(categoryEndpoint, { signal }, null);
-
-        if (rawEnvelope) {
-          const rawItems = extractMovieList(rawEnvelope) || [];
-          if (Array.isArray(rawItems) && rawItems.length > 0) {
-            let normalized = rawItems.map((item) => normalizeGenreMovie(item as Record<string, unknown>));
-
-            // Apply client-side filters if the category endpoint doesn't support them natively
-            normalized = filterMovieListByType(normalized, formatType);
-            normalized = sortMovieList(normalized, sort);
-
-            // Handle client-side pagination slicing if backend returned unpaginated list
-            const isFullList = rawItems.length > limit;
-            const paginatedItems = isFullList
-              ? normalized.slice((page - 1) * limit, page * limit)
-              : normalized;
-
-            const total = isFullList ? normalized.length : Math.max(rawItems.length, page * limit);
-            const hasMore = isFullList ? (page * limit < total) : rawItems.length >= limit;
-
-            return {
-              items: paginatedItems,
-              total,
-              page,
-              limit,
-              hasMore,
-              source: 'api'
-            };
-          }
-        }
-      } catch (err) {
-        if ((err as Error)?.name === 'AbortError') throw err;
-      }
-    }
-
-    // -------------------------------------------------------------------------
-    // Tier 3: Search by keyword fallback
-    // -------------------------------------------------------------------------
-    const keyword = taxonomy?.searchKeyword || slug.replace(/-/g, ' ');
-    if (keyword) {
-      try {
-        const queryParams = new URLSearchParams();
-        queryParams.append('q', keyword);
-        queryParams.append('page', String(page));
-        queryParams.append('size', String(limit));
-        if (formatType && formatType !== 'all') {
-          queryParams.append('type', formatType);
-        }
-        if (sort) {
-          queryParams.append('sort', sort);
-        }
-
-        const endpoint = `${apiUrl('moviesSearch')}?${queryParams.toString()}`;
-        const searchEnvelope = await safeFetchJson<Record<string, unknown>>(endpoint, { signal }, null);
-
-        if (searchEnvelope) {
-          const rawItems = extractMovieList(searchEnvelope) || (searchEnvelope.hits as RawMovie[]) || [];
-          if (Array.isArray(rawItems) && rawItems.length > 0) {
-            const normalizedItems = rawItems.map((item) => normalizeGenreMovie(item as Record<string, unknown>));
-            const total = Number(searchEnvelope.total || normalizedItems.length);
-            const hasMore = rawItems.length >= limit && (page * limit < total);
-
-            return {
-              items: normalizedItems,
-              total,
-              page,
-              limit,
-              hasMore,
-              source: 'search'
-            };
-          }
-        }
-      } catch (err) {
-        if ((err as Error)?.name === 'AbortError') throw err;
-      }
-    }
-
-    // Default empty envelope
     return {
       items: [],
       total: 0,
       page,
       limit,
       hasMore: false,
-      source: 'fallback'
+      source: 'api'
     };
   }
 }
