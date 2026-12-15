@@ -5,7 +5,7 @@
 
 export type GenreFormatFilter = 'all' | 'single' | 'series';
 
-export type GenreSortOption = 'newest' | 'highest-rating' | 'year-desc' | 'a-z';
+export type GenreSortOption = 'newest' | 'highest-rating' | 'year-desc' | 'a-z' | 'z-a';
 
 /**
  * Normalized movie item representation used across genre pages, cards, and trailer player.

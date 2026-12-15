@@ -170,5 +170,78 @@ describe('Client Category Schemas & DI Service', () => {
 
       await expect(service.getCategoryMovies('kinh-di', 1, 20)).rejects.toBeInstanceOf(AppError);
     });
+
+    it('passes sort and order query params for year desc, name asc/desc, and rating desc', async () => {
+      const mockResponse = {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          requestTrace: '076fcfe4-363e-4d7a-b950-cc0112bf950f',
+          responseDateTime: '2026-12-03T22:28:09+07:00',
+          responseStatus: { responseCode: '000000', responseMessage: 'Success' },
+          responseData: {
+            data: [
+              {
+                id: '6af5e9f0e7e4c76d79e9369e',
+                slug: 'mahou-shoujo-ikusei-keikaku-restart',
+                name: 'Mahou Shoujo Ikusei Keikaku: Restart',
+                originName: 'Magical Girl Raising Project: Restart',
+                type: 'series',
+                posterUrl: 'https://img.nguonc.com/images/poster.png',
+                quality: 'HD',
+                lang: 'Vietsub',
+                time: '24 phút/tập',
+                episodeCurrent: 'Tập 6',
+                year: 2026,
+                trailerUrl: 'https://www.youtube.com/watch?v=iM1tMzcY1qE'
+              }
+            ],
+            total: 28,
+            page: 1,
+            limit: 20,
+            totalPages: 2,
+            hasNext: true,
+            hasPrevious: false
+          }
+        })
+      };
+
+      const mockHttp = jest.fn().mockResolvedValue(mockResponse);
+      const service = createCategoryClientService({
+        httpClient: mockHttp,
+        logger: createSilentLogger()
+      });
+
+      await service.getCategoryMovies('hoat-hinh', 1, 20, undefined, { sort: 'year', order: 'desc' });
+      expect(mockHttp.mock.calls[0][0]).toContain('/categories/hoat-hinh/movies?page=1&limit=20&sort=year&order=desc');
+
+      await service.getCategoryMovies('hoat-hinh', 1, 20, undefined, { sort: 'name' });
+      expect(mockHttp.mock.calls[1][0]).toContain('/categories/hoat-hinh/movies?page=1&limit=20&sort=name');
+      expect(mockHttp.mock.calls[1][0]).not.toContain('order=');
+
+      await service.getCategoryMovies('hoat-hinh', 1, 20, undefined, { sort: 'name', order: 'desc' });
+      expect(mockHttp.mock.calls[2][0]).toContain('/categories/hoat-hinh/movies?page=1&limit=20&sort=name&order=desc');
+
+      await service.getCategoryMovies('hoat-hinh', 1, 20, undefined, { sort: 'rating', order: 'desc' });
+      expect(mockHttp.mock.calls[3][0]).toContain('/categories/hoat-hinh/movies?page=1&limit=20&sort=rating&order=desc');
+    });
+
+    it('rejects invalid sort parameters with AppError 400', async () => {
+      const mockHttp = jest.fn();
+      const service = createCategoryClientService({
+        httpClient: mockHttp,
+        logger: createSilentLogger()
+      });
+
+      await expect(
+        service.getCategoryMovies('hoat-hinh', 1, 20, undefined, {
+          sort: 'invalid' as unknown as 'year'
+        })
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        code: 'VALIDATION_ERROR'
+      });
+      expect(mockHttp).not.toHaveBeenCalled();
+    });
   });
 });

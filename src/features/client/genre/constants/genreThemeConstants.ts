@@ -5,11 +5,12 @@
 
 import { GenreFormatFilter, GenreSortOption, GenreThemeConfig } from '../types/genre.types';
 import { resolveCategoryTaxonomy } from '@/config/taxonomyConfig';
+import { CLIENT_CATEGORY_CONSTANTS } from '@/constants/clientCategoryConstants';
 
 /**
  * Standard page size for infinite scroll chunks.
  */
-export const GENRE_PAGE_SIZE = 24 as const;
+export const GENRE_PAGE_SIZE = CLIENT_CATEGORY_CONSTANTS.PAGINATION.DEFAULT_LIMIT;
 
 /**
  * Throttle cooldown in ms between consecutive scroll fetches.
@@ -30,9 +31,10 @@ export const FORMAT_FILTER_TABS: ReadonlyArray<{ id: GenreFormatFilter; label: s
  */
 export const SORT_OPTIONS: ReadonlyArray<{ id: GenreSortOption; label: string }> = [
   { id: 'newest', label: 'Mới Nhất' },
-  { id: 'highest-rating', label: 'Đánh Giá Cao Nhất' },
   { id: 'year-desc', label: 'Năm Phát Hành (Mới Nhất)' },
-  { id: 'a-z', label: 'Tên Phim (A - Z)' }
+  { id: 'a-z', label: 'Tên Phim (A - Z)' },
+  { id: 'z-a', label: 'Tên Phim (Z - A)' },
+  { id: 'highest-rating', label: 'Đánh Giá Cao Nhất' }
 ] as const;
 
 /**

@@ -84,10 +84,20 @@ export const categoryMoviesApiResponseSchema = z.object({
 
 export type CategoryMoviesApiResponse = z.infer<typeof categoryMoviesApiResponseSchema>;
 
+export const categoryMovieSortFieldSchema = z.enum(CLIENT_CATEGORY_CONSTANTS.SORT.FIELDS);
+
+export type CategoryMovieSortField = z.infer<typeof categoryMovieSortFieldSchema>;
+
+export const categoryMovieSortOrderSchema = z.enum(CLIENT_CATEGORY_CONSTANTS.SORT.ORDERS);
+
+export type CategoryMovieSortOrder = z.infer<typeof categoryMovieSortOrderSchema>;
+
 export const categoryMoviesQuerySchema = z.object({
   slug: z.string().trim().min(1, 'Category slug is required'),
   page: z.coerce.number().int().min(1).default(CLIENT_CATEGORY_CONSTANTS.PAGINATION.DEFAULT_PAGE),
-  limit: z.coerce.number().int().min(1).max(CLIENT_CATEGORY_CONSTANTS.PAGINATION.MAX_LIMIT).default(CLIENT_CATEGORY_CONSTANTS.PAGINATION.DEFAULT_LIMIT)
+  limit: z.coerce.number().int().min(1).max(CLIENT_CATEGORY_CONSTANTS.PAGINATION.MAX_LIMIT).default(CLIENT_CATEGORY_CONSTANTS.PAGINATION.DEFAULT_LIMIT),
+  sort: categoryMovieSortFieldSchema.optional(),
+  order: categoryMovieSortOrderSchema.optional()
 });
 
 export type CategoryMoviesQuery = z.infer<typeof categoryMoviesQuerySchema>;

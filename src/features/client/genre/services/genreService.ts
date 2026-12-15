@@ -4,12 +4,17 @@
  * pagination normalization, image aliasing, and resilient error recovery.
  */
 
-import { GenreMovieItem, GenrePaginatedResponse, GenreQueryParams } from '../types/genre.types';
+import { GenreMovieItem, GenrePaginatedResponse, GenreQueryParams, GenreSortOption } from '../types/genre.types';
 import { resolveCategoryTaxonomy } from '@/config/taxonomyConfig';
 import { pickMovieImage } from '@/utils/imageSource';
 import { LOCAL_DEFAULT_POSTER } from '@/config/movieFallbackConfig';
+import { CLIENT_CATEGORY_CONSTANTS } from '@/constants/clientCategoryConstants';
 import { GENRE_PAGE_SIZE } from '../constants/genreThemeConstants';
-import { categoryClientService } from '@/features/client/categories/services/categoryClientService';
+import {
+  categoryClientService,
+  type CategoryMoviesSortParams,
+  type ICategoryClientService
+} from '@/features/client/categories/services/categoryClientService';
 
 /**
  * Normalizes an arbitrary backend movie entity into a clean `GenreMovieItem`.
@@ -72,21 +77,14 @@ export function normalizeGenreMovie(raw: Record<string, unknown>): GenreMovieIte
 }
 
 /**
- * Client-side sorter for fallback or unpaginated movie arrays.
+ * Maps UI genre sort option to backend category query parameters (`sort`, `order`).
+ *
+ * @param sort - Selected UI sort option
+ * @returns Backend query parameters `{ sort?, order? }`
  */
-function sortMovieList(list: GenreMovieItem[], sort?: string): GenreMovieItem[] {
-  const cloned = [...list];
-  switch (sort) {
-    case 'highest-rating':
-      return cloned.sort((a, b) => (Number(b.rating || 0)) - (Number(a.rating || 0)));
-    case 'year-desc':
-      return cloned.sort((a, b) => (Number(b.year || 0)) - (Number(a.year || 0)));
-    case 'a-z':
-      return cloned.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi'));
-    case 'newest':
-    default:
-      return cloned;
-  }
+export function mapGenreSortToCategoryParams(sort?: GenreSortOption): CategoryMoviesSortParams {
+  if (!sort) return {};
+  return CLIENT_CATEGORY_CONSTANTS.SORT.API_PARAM_MAP[sort] ?? {};
 }
 
 /**
@@ -108,12 +106,12 @@ export interface IGenreService {
 }
 
 export class GenreService implements IGenreService {
+  constructor(
+    private readonly categoryService: ICategoryClientService = categoryClientService
+  ) {}
+
   /**
-   * Fetches paginated movies belonging to a specific genre/category.
-   * Utilizes a multi-tier fallback architecture:
-   * Tier 1: Unified search endpoint `/movies/search` with category & pagination parameters
-   * Tier 2: Category movies endpoint `/categories/{slug}/movies`
-   * Tier 3: Keyword search endpoint `/movies/search?q={searchKeyword}`
+   * Fetches paginated movies belonging to a specific genre/category with server-side sorting.
    *
    * @param params - Query parameters including slug, page, limit, formatType, and sort
    * @param signal - Optional AbortSignal for request cancellation
@@ -131,37 +129,29 @@ export class GenreService implements IGenreService {
       ? taxonomy.backendSlugs
       : [slug];
 
-    // -------------------------------------------------------------------------
-    // Tier 1: Query `GET /api/v1/categories/{slug}/movies?page=...&limit=...`
-    // When the API responds cleanly (even with 0 movies), return immediately so
-    // empty categories display the dedicated empty state instead of mock/search data.
-    // -------------------------------------------------------------------------
-    for (const backendSlug of backendCandidates) {
-      try {
-        const categoryRes = await categoryClientService.getCategoryMovies(
-          backendSlug,
-          page,
-          limit,
-          signal
-        );
-        let normalized = categoryRes.items.map((item) =>
-          normalizeGenreMovie(item as unknown as Record<string, unknown>)
-        );
-        normalized = filterMovieListByType(normalized, formatType);
-        normalized = sortMovieList(normalized, sort);
+    const sortParams = mapGenreSortToCategoryParams(sort);
 
-        return {
-          items: normalized,
-          total: categoryRes.total,
-          page: categoryRes.page,
-          limit: categoryRes.limit,
-          hasMore: categoryRes.hasNext,
-          source: 'api'
-        };
-      } catch (err) {
-        if ((err as Error)?.name === 'AbortError') throw err;
-        // Continue to fallback only on transport/unexpected error
-      }
+    for (const backendSlug of backendCandidates) {
+      const categoryRes = await this.categoryService.getCategoryMovies(
+        backendSlug,
+        page,
+        limit,
+        signal,
+        sortParams
+      );
+      let normalized = categoryRes.items.map((item) =>
+        normalizeGenreMovie(item as unknown as Record<string, unknown>)
+      );
+      normalized = filterMovieListByType(normalized, formatType);
+
+      return {
+        items: normalized,
+        total: categoryRes.total,
+        page: categoryRes.page,
+        limit: categoryRes.limit,
+        hasMore: categoryRes.hasNext,
+        source: 'api'
+      };
     }
 
     return {

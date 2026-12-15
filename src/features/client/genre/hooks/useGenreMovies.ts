@@ -8,6 +8,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { GenreMovieItem, GenreFormatFilter, GenreSortOption } from '../types/genre.types';
 import { genreService, IGenreService } from '../services/genreService';
 import { GENRE_PAGE_SIZE, SCROLL_FETCH_THROTTLE_MS } from '../constants/genreThemeConstants';
+import { CLIENT_CATEGORY_CONSTANTS } from '@/constants/clientCategoryConstants';
+import { genreSortOptionSchema } from '../schemas/genreSchemas';
 
 export interface UseGenreMoviesOptions {
   slug: string;
@@ -31,6 +33,7 @@ export interface UseGenreMoviesReturn {
   activeTrailerMovie: GenreMovieItem | null;
   setFormatFilter: (format: GenreFormatFilter) => void;
   setSortOption: (sort: GenreSortOption) => void;
+  retry: () => void;
   retryLoadMore: () => void;
   openTrailer: (movie: GenreMovieItem) => void;
   closeTrailer: () => void;
@@ -61,6 +64,7 @@ export function useGenreMovies({
   const [formatFilter, setFormatFilterState] = useState<GenreFormatFilter>(initialFormat);
   const [sortOption, setSortOptionState] = useState<GenreSortOption>(initialSort);
   const [activeTrailerMovie, setActiveTrailerMovie] = useState<GenreMovieItem | null>(null);
+  const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   // ---------------------------------------------------------------------------
   // Guard Rails: Refs for synchronous concurrency control & scroll throttling
@@ -110,7 +114,16 @@ export function useGenreMovies({
    * Sets sort option and resets page to 1.
    */
   const setSortOption = useCallback((newSort: GenreSortOption) => {
-    setSortOptionState((prev) => (prev === newSort ? prev : newSort));
+    const parsed = genreSortOptionSchema.safeParse(newSort);
+    if (!parsed.success) return;
+    setSortOptionState((prev) => (prev === parsed.data ? prev : parsed.data));
+  }, []);
+
+  /**
+   * Retries fetching the initial page after an error.
+   */
+  const retry = useCallback(() => {
+    setReloadNonce((prev) => prev + 1);
   }, []);
 
   /**
@@ -181,7 +194,11 @@ export function useGenreMovies({
       } catch (err: unknown) {
         if ((err as Error)?.name === 'AbortError') return;
         setIsError(true);
-        setErrorMessage('Không thể tải danh sách phim. Vui lòng thử lại sau.');
+        setErrorMessage(
+          err instanceof Error
+            ? err.message
+            : CLIENT_CATEGORY_CONSTANTS.ERROR_MESSAGES.FETCH_CATEGORY_MOVIES_FAILED
+        );
         setMovies([]);
       } finally {
         if (!controller.signal.aborted) {
@@ -196,7 +213,7 @@ export function useGenreMovies({
     return () => {
       controller.abort();
     };
-  }, [slug, formatFilter, sortOption, service]);
+  }, [slug, formatFilter, sortOption, service, reloadNonce]);
 
   // ---------------------------------------------------------------------------
   // Secondary Fetch: Load more movies on scroll (Throttled & Guarded)
@@ -319,6 +336,7 @@ export function useGenreMovies({
     activeTrailerMovie,
     setFormatFilter,
     setSortOption,
+    retry,
     retryLoadMore,
     openTrailer,
     closeTrailer,

@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { GenreFormatFilter, GenreSortOption } from '../../types/genre.types';
+import { genreSortOptionSchema } from '../../schemas/genreSchemas';
 import { FORMAT_FILTER_TABS, SORT_OPTIONS } from '../../constants/genreThemeConstants';
 import { FaSortAmountDown, FaFilm, FaTv, FaThLarge } from 'react-icons/fa';
 import styles from './GenreFilterBar.module.css';
@@ -20,6 +21,12 @@ export interface GenreFilterBarProps {
   isLoading: boolean;
 }
 
+/**
+ * Renders the genre filter and sort toolbar with accessible controls.
+ *
+ * @param props - Filter/sort state, item counts, and change callbacks.
+ * @returns Toolbar element.
+ */
 const GenreFilterBar: React.FC<GenreFilterBarProps> = ({
   formatFilter,
   sortOption,
@@ -29,6 +36,12 @@ const GenreFilterBar: React.FC<GenreFilterBarProps> = ({
   totalCount,
   isLoading
 }) => {
+  const handleSortSelectChange = (event: React.ChangeEvent<HTMLSelectElement>): void => {
+    const parsed = genreSortOptionSchema.safeParse(event.target.value);
+    if (parsed.success) {
+      onSortChange(parsed.data);
+    }
+  };
   const getTabIcon = (id: GenreFormatFilter) => {
     switch (id) {
       case 'single':
@@ -86,7 +99,7 @@ const GenreFilterBar: React.FC<GenreFilterBarProps> = ({
               id="genre-sort-select"
               className={styles.sortSelect}
               value={sortOption}
-              onChange={(e) => onSortChange(e.target.value as GenreSortOption)}
+              onChange={handleSortSelectChange}
               disabled={isLoading}
               aria-label="Tiêu chí sắp xếp danh sách phim"
             >
