@@ -5,14 +5,16 @@
 
 import { z } from 'zod';
 
+import { CLIENT_CATEGORY_CONSTANTS } from '@/constants/clientCategoryConstants';
+
 export const genreFormatFilterSchema = z.enum(['all', 'single', 'series']).default('all');
 
-export const genreSortOptionSchema = z.enum(['newest', 'highest-rating', 'year-desc', 'a-z']).default('newest');
+export const genreSortOptionSchema = z.enum(['newest', 'highest-rating', 'year-desc', 'a-z', 'z-a']).default('newest');
 
 export const genreQueryParamsSchema = z.object({
   slug: z.string().min(1, 'Slug is required'),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(24),
+  page: z.coerce.number().int().min(1).default(CLIENT_CATEGORY_CONSTANTS.PAGINATION.DEFAULT_PAGE),
+  limit: z.coerce.number().int().min(1).max(CLIENT_CATEGORY_CONSTANTS.PAGINATION.MAX_LIMIT).default(CLIENT_CATEGORY_CONSTANTS.PAGINATION.DEFAULT_LIMIT),
   formatType: genreFormatFilterSchema.optional().default('all'),
   sort: genreSortOptionSchema.optional().default('newest')
 });

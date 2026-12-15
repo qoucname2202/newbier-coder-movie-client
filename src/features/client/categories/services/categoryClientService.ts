@@ -15,7 +15,9 @@ import {
   categoryMoviesApiResponseSchema,
   categoryMoviesQuerySchema,
   type CategoryDto,
-  type CategoryMovieDto
+  type CategoryMovieDto,
+  type CategoryMovieSortField,
+  type CategoryMovieSortOrder
 } from '../schemas/category.schema';
 
 export interface CategoryEntity {
@@ -46,9 +48,20 @@ export type CategoryHttpClient = (
   init?: RequestInit
 ) => Promise<CategoryHttpResponse>;
 
+export interface CategoryMoviesSortParams {
+  sort?: CategoryMovieSortField;
+  order?: CategoryMovieSortOrder;
+}
+
 export interface ICategoryClientService {
   getCategories(page?: number, limit?: number, signal?: AbortSignal): Promise<CategoryEntity[]>;
-  getCategoryMovies(slug: string, page?: number, limit?: number, signal?: AbortSignal): Promise<CategoryMoviesPaginatedResult>;
+  getCategoryMovies(
+    slug: string,
+    page?: number,
+    limit?: number,
+    signal?: AbortSignal,
+    sortParams?: CategoryMoviesSortParams
+  ): Promise<CategoryMoviesPaginatedResult>;
   clearCache(): void;
 }
 
@@ -63,6 +76,43 @@ const mapCategoryDtoToEntity = (dto: CategoryDto): CategoryEntity => ({
   slug: dto.slug.trim(),
   movieCount: dto.movieCount ?? 0
 });
+
+/**
+ * Maps an HTTP status code from category API responses into a standardized `AppError`.
+ *
+ * @param status - HTTP status code
+ * @param fallbackMessage - Default user-facing message
+ * @returns Standardized AppError instance
+ */
+export const mapCategoryHttpStatusToAppError = (
+  status: number,
+  fallbackMessage: string = CLIENT_CATEGORY_CONSTANTS.ERROR_MESSAGES.FETCH_CATEGORY_MOVIES_FAILED
+): AppError => {
+  const { ERROR_MESSAGES } = CLIENT_CATEGORY_CONSTANTS;
+  switch (status) {
+    case 400:
+      return new AppError(ERROR_MESSAGES.BAD_REQUEST, 400, 'BAD_REQUEST');
+    case 401:
+      return new AppError(ERROR_MESSAGES.UNAUTHORIZED, 401, 'UNAUTHORIZED');
+    case 403:
+      return new AppError(ERROR_MESSAGES.FORBIDDEN, 403, 'FORBIDDEN');
+    case 404:
+      return new AppError(ERROR_MESSAGES.NOT_FOUND, 404, 'NOT_FOUND');
+    case 413:
+      return new AppError(ERROR_MESSAGES.PAYLOAD_TOO_LARGE, 413, 'PAYLOAD_TOO_LARGE');
+    case 415:
+      return new AppError(ERROR_MESSAGES.UNSUPPORTED_MEDIA_TYPE, 415, 'UNSUPPORTED_MEDIA_TYPE');
+    case 422:
+      return new AppError(ERROR_MESSAGES.UNPROCESSABLE_ENTITY, 422, 'UNPROCESSABLE_ENTITY');
+    case 500:
+    case 502:
+    case 503:
+    case 504:
+      return new AppError(ERROR_MESSAGES.SERVER_ERROR, status, 'SERVER_ERROR');
+    default:
+      return new AppError(fallbackMessage, status, `HTTP_${status}`);
+  }
+};
 
 const buildAuthHeaders = (): HeadersInit => {
   const token = typeof window !== 'undefined' ? getStoredAccessToken() : null;
@@ -169,13 +219,35 @@ export function createCategoryClientService(
     slug: string,
     page = CLIENT_CATEGORY_CONSTANTS.PAGINATION.DEFAULT_PAGE,
     limit = CLIENT_CATEGORY_CONSTANTS.PAGINATION.DEFAULT_LIMIT,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    sortParams?: CategoryMoviesSortParams
   ): Promise<CategoryMoviesPaginatedResult> => {
-    const validatedQuery = categoryMoviesQuerySchema.parse({ slug, page, limit });
+    const parsedQuery = categoryMoviesQuerySchema.safeParse({
+      slug,
+      page,
+      limit,
+      sort: sortParams?.sort,
+      order: sortParams?.order
+    });
+
+    if (!parsedQuery.success) {
+      throw new AppError(
+        CLIENT_CATEGORY_CONSTANTS.ERROR_MESSAGES.INVALID_CATEGORY_PARAM,
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    const validatedQuery = parsedQuery.data;
     const requestId = createRequestTraceId();
     const endpoint = withQuery(
-      apiUrl('categoriesBySlugMovies', encodeURIComponent(validatedQuery.slug)),
-      { page: validatedQuery.page, limit: validatedQuery.limit }
+      apiUrl('categoriesBySlugMovies', validatedQuery.slug),
+      {
+        page: validatedQuery.page,
+        limit: validatedQuery.limit,
+        sort: validatedQuery.sort,
+        order: validatedQuery.order
+      }
     );
 
     const response = await httpClient(endpoint, {
@@ -191,10 +263,9 @@ export function createCategoryClientService(
         endpoint,
         status: response.status
       });
-      throw new AppError(
-        CLIENT_CATEGORY_CONSTANTS.ERROR_MESSAGES.FETCH_CATEGORY_MOVIES_FAILED,
+      throw mapCategoryHttpStatusToAppError(
         response.status,
-        `HTTP_${response.status}`
+        CLIENT_CATEGORY_CONSTANTS.ERROR_MESSAGES.FETCH_CATEGORY_MOVIES_FAILED
       );
     }
 

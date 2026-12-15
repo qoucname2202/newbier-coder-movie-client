@@ -35,12 +35,15 @@ const GenrePage: React.FC = () => {
     hasMore,
     isLoading,
     isLoadingMore,
+    isError,
+    errorMessage,
     formatFilter,
     sortOption,
     sentinelRef,
     activeTrailerMovie,
     setFormatFilter,
     setSortOption,
+    retry,
     openTrailer,
     closeTrailer,
     resetFilters
@@ -95,6 +98,19 @@ const GenrePage: React.FC = () => {
         <main className="genre-content-container">
           {isLoading ? (
             <GenreGridSkeleton count={18} />
+          ) : isError ? (
+            <div className="genre-error-state" role="alert">
+              <p className="genre-error-message">
+                {errorMessage || 'Không thể tải danh sách phim theo chủ đề. Vui lòng thử lại sau.'}
+              </p>
+              <button
+                type="button"
+                className="genre-retry-button"
+                onClick={retry}
+              >
+                Thử lại
+              </button>
+            </div>
           ) : movies.length === 0 ? (
             <GenreEmptyState
               genreTitle={themeConfig.title}
@@ -158,6 +174,38 @@ const GenrePage: React.FC = () => {
           width: 100%;
           pointer-events: none;
           visibility: hidden;
+        }
+
+        .genre-error-state {
+          max-width: 520px;
+          margin: 4rem auto;
+          padding: 2rem;
+          text-align: center;
+          background: rgba(22, 27, 34, 0.9);
+          border: 1px solid rgba(239, 68, 68, 0.35);
+          border-radius: 16px;
+        }
+
+        .genre-error-message {
+          color: #fca5a5;
+          font-size: 0.95rem;
+          margin-bottom: 1.25rem;
+        }
+
+        .genre-retry-button {
+          background: #e50914;
+          color: #ffffff;
+          border: none;
+          border-radius: 10px;
+          padding: 0.6rem 1.4rem;
+          font-size: 0.9rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: opacity 0.2s ease;
+        }
+
+        .genre-retry-button:hover {
+          opacity: 0.9;
         }
       `}</style>
     </>
