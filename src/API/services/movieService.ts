@@ -464,6 +464,22 @@ const movieService = {
   getMoviesPage: (page = 1, limit = 10, signal?: AbortSignal): Promise<RawMovie[]> =>
     cachedFetchMovieList(apiPath(`moviesList`) + `?page=${page}&limit=${limit}`, limit, { signal }),
 
+  /**
+   * Loads the series ("phim bộ") of the format endpoint.
+   *
+   * Endpoint: `GET /api/v1/formats/phim-bo/movies?page=1&limit=N&sort=newest`.
+   *
+   * @param limit - The maximum number of series returned.
+   * @param signal - The abort signal of the caller.
+   * @returns The list of series.
+   */
+  getSeriesMovies: (limit = 20, signal?: AbortSignal): Promise<RawMovie[]> =>
+    cachedFetchMovieList(
+      apiPath(`moviesByFormat`, 'phim-bo') + `?page=1&limit=${limit}&sort=newest`,
+      limit,
+      { signal }
+    ),
+
   /** Loads the latest movies without a limit. */
   getLatestMovies: (signal?: AbortSignal): Promise<RawMovie[]> =>
     cachedFetchMovieList(apiPath(`moviesList`), undefined, { signal }),

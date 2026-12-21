@@ -12,6 +12,7 @@ export { default as TrendingRadarSection } from '@/features/client/components/ho
 export {
   TopRecommendedSection,
   TrendingTop10Section,
+  Top10SeriesRankingSection,
   UpcomingMoviesSection,
   CountryMoviesSection,
   LatestMoviesGridSection,

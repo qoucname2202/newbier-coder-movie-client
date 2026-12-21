@@ -35,6 +35,7 @@ export const HOME_I18N = {
     recommendedTitle: 'Phim Đề Cử Cho Bạn',
     top10Title: 'Phim Được Xem Nhiều Nhất',
     top10Badge: 'TOP 10',
+    top10SeriesTitle: 'Top 10 phim bộ hôm nay',
     countryTitle: 'Phim Hàn Quốc & Trung Quốc Đặc Sắc',
     koreanRailTitle: 'Phim Hàn Quốc Mới',
     koreanRailBadge: 'K-DRAMA',
@@ -61,6 +62,7 @@ export const HOME_I18N = {
     recommendedTitle: 'Recommended For You',
     top10Title: 'Most Viewed Movies',
     top10Badge: 'TOP 10',
+    top10SeriesTitle: 'Top 10 Trending TV Series Today',
     countryTitle: 'K-Drama & C-Drama Highlights',
     koreanRailTitle: 'Trending Korean Drama',
     koreanRailBadge: 'K-DRAMA',
@@ -389,6 +391,25 @@ export const HOME_SECTIONS: Record<string, HomeSection> = {
   }),
 
   // === BATCH 2: loaded when the user scrolls to them (breakpoint 1) ===
+  /**
+   * The cinematic "Top 10 phim bộ hôm nay" ranking carousel.
+   *
+   * The section is fed by the backend: the loader asks `movieService` for the
+   * top movies (trending first, top-rated as a second source), so the cards
+   * are real API data. No mock dataset is involved.
+   */
+  top10_series: defineSection({
+    id: 'top10_series',
+    title: t('top10SeriesTitle'),
+    minHeight: 460,
+    limit: 10,
+    loadAfterScroll: false,
+    load: (mock = []) => fetchFirstAvailable([
+      () => movieService.getSeriesMovies(20),
+      () => movieService.getTop10Movies()
+    ], mock)
+  }),
+
   country: defineSection({
     id: 'country',
     minHeight: 320,
@@ -531,6 +552,7 @@ export const HOME_SECTION_ORDER: readonly string[] = [
   'theater_spotlight',
   'cinema_showcase',
   'top10',
+  'top10_series',
   'country',
   'big_slide',
   'anime_coverflow',

@@ -11,6 +11,7 @@ import {
   FeaturedCarousel3D,
   TopRecommendedSection,
   TrendingTop10Section,
+  Top10SeriesRankingSection,
   UpcomingMoviesSection,
   CountryMoviesSection,
   LatestMoviesGridSection,
@@ -317,6 +318,9 @@ export default function Home({ initialSnapshot }: HomeProps): ReactElement {
       }
       case 'top10':
         content = <TrendingTop10Section movies={mostViewedMovies} cardSize={config.cardSize} badge={config.badge} loading={effectiveLoading} onPlayTrailer={handlePlayTrailer} />;
+        break;
+      case 'top10_series':
+        content = <Top10SeriesRankingSection title={config.title} load={config.load} />;
         break;
       case 'country':
         content = <CountryMoviesSection cardSize={config.cardSize} rails={config.rails} onPlayTrailer={handlePlayTrailer} />;

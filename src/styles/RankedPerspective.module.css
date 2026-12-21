@@ -1,0 +1,543 @@
+/**
+ * @file RankedPerspective.module.css
+ * @description Scoped styles for the reusable "Ranked Perspective" poster rail.
+ *
+ * A horizontal ranked list whose POSTER CONTAINER alternates a 3D `rotateY`
+ * tilt (odd cards tilt one way, even cards the other way). The rank number and
+ * the metadata are never transformed, so every text line stays flat and
+ * horizontal.
+ *
+ * Every tunable value is a CSS custom property declared on `.section`, so a
+ * parent can retune the effect without touching this file:
+ *   --rp-perspective  depth of the 3D stage (800-1200px keeps it subtle)
+ *   --rp-rotate       absolute tilt, the sign alternates per card
+ *   --rp-radius       poster corner radius
+ *   --rp-gap          space between two cards
+ *   --rp-rank-color   colour of the rank number
+ *   --rp-hover-scale  scale of the poster on hover / focus
+ *
+ * The module never declares `font-family` or a global `font-size`: the
+ * project typography (`--font-sans`, Be Vietnam Pro) is inherited.
+ */
+
+/* ==========================================================================
+   1. SECTION TOKENS
+   ========================================================================== */
+.section {
+  --rp-perspective: 1000px;
+  --rp-rotate: 10deg;
+  --rp-radius: 14px;
+  --rp-gap: 24px;
+  --rp-rank-color: #ffe18b;
+  --rp-hover-scale: 1.04;
+  --rp-inline-gutter: 0px;
+
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  /* Guarantees the tilted posters can never overflow the page. */
+  overflow: hidden;
+}
+
+.inner {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 var(--rp-inline-gutter);
+}
+
+/* ==========================================================================
+   2. HEADER (opt-in: rendered only when a title / "view all" is passed)
+   ========================================================================== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 4px 16px;
+}
+
+.titleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: #ffffff;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-size: clamp(1.15rem, 1.6vw, 1.55rem);
+}
+
+.headerSubtitle {
+  margin: 0;
+  color: #7d8698;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.viewAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.34rem 0.78rem;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #cbd5e1;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.viewAll:hover {
+  color: #ffffff;
+  background: rgba(255, 225, 139, 0.14);
+  border-color: rgba(255, 225, 139, 0.4);
+}
+
+.viewAllArrow {
+  font-size: 0.72rem;
+  transition: transform 0.2s ease;
+}
+
+.viewAll:hover .viewAllArrow {
+  transform: translateX(3px);
+}
+
+/* ==========================================================================
+   3. TRACK
+   ========================================================================== */
+.track {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rp-gap);
+  margin: 0;
+  /*
+   * The vertical padding gives room to the tilted posters (their top edge
+   * rises above the stage) and to the hover shadow, so `overflow` never
+   * clips them.
+   */
+  padding: 22px 6px 26px;
+  list-style: none;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: 6px;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.track:focus-visible {
+  outline: 2px solid rgba(255, 225, 139, 0.6);
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+
+/* ==========================================================================
+   4. SKELETON
+   ========================================================================== */
+.skeletonFrame {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--rp-radius);
+  background: linear-gradient(100deg, #1b1f28 30%, #242a35 50%, #1b1f28 70%);
+  background-size: 200% 100%;
+  animation: rpShimmer 1.6s linear infinite;
+}
+
+@keyframes rpShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ==========================================================================
+   4. ITEM (the column of the list)
+   ========================================================================== */
+.item {
+  position: relative;
+  flex: 0 0 auto;
+  /* 6 cards on large desktops, see the responsive block below. */
+  width: calc((100% - 5 * var(--rp-gap)) / 6);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   5. 3D POSTER (the only transformed element)
+   ========================================================================== */
+.posterStage {
+  /*
+   * `perspective` lives on the stage, not on the card, so only the poster is
+   * projected in 3D.
+   *
+   * `perspective-origin` is pinned to the BOTTOM of the stage: the projection
+   * of a point at the bottom edge is `oy + (y - oy) * p / (p - z)`, and with
+   * `oy = y` that is exactly `y` whatever the depth `z` is. The bottom edge of
+   * every poster therefore stays on the same baseline, tilted or not.
+   */
+  perspective: var(--rp-perspective);
+  perspective-origin: 50% 100%;
+}
+
+.posterTilt {
+  transform: rotateY(var(--rp-angle, 0deg));
+  transform-origin: 50% 100%;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  backface-visibility: hidden;
+}
+
+/* Alternating tilt: odd cards lean one way, even cards the other way. */
+.item:nth-child(odd) .posterTilt {
+  --rp-angle: var(--rp-rotate);
+}
+
+.item:nth-child(even) .posterTilt {
+  --rp-angle: calc(var(--rp-rotate) * -1);
+}
+
+/*
+ * Hover and keyboard focus return the poster to a flat perspective with a
+ * subtle scale. Only `transform` and `box-shadow` animate, so nothing in the
+ * layout moves.
+ */
+@media (hover: hover) and (pointer: fine) {
+  .item:hover {
+    z-index: 2;
+  }
+
+  .item:hover .posterTilt {
+    transform: rotateY(0deg) scale(var(--rp-hover-scale));
+  }
+
+  .item:hover .posterFrame {
+    box-shadow: 0 22px 44px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 225, 139, 0.35);
+  }
+}
+
+.item:focus-within {
+  z-index: 2;
+}
+
+.item:focus-within .posterTilt {
+  transform: rotateY(0deg) scale(var(--rp-hover-scale));
+}
+
+.item:focus-within .posterFrame {
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 225, 139, 0.35);
+}
+
+.posterFrame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--rp-radius);
+  overflow: hidden;
+  background: #0f1219;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  transition: box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The frame owns the 2:3 ratio; `cover` never distorts the image. */
+  object-fit: cover;
+  object-position: center;
+  background: #0f1219;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ==========================================================================
+   6. POSTER OVERLAYS
+   ========================================================================== */
+.topBadge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.4;
+  color: #ffffff;
+  background: linear-gradient(135deg, #ff5f9e, #b23cff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.badges {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  pointer-events: none;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: #ffffff;
+  background: rgba(9, 11, 16, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.badgeGreen {
+  background: #1c9c55;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.badgeBlue {
+  background: #2f7fd0;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.badgeGold {
+  background: linear-gradient(135deg, #ffe18b, #f0b429);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #171a22;
+}
+
+/* ==========================================================================
+   7. RANK NUMBER + METADATA (never transformed)
+   ========================================================================== */
+.infoRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 0 2px;
+  min-width: 0;
+}
+
+.rank {
+  flex: 0 0 auto;
+  min-width: 0.7em;
+  font-size: clamp(2.1rem, 3vw, 3.2rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.8;
+  letter-spacing: -0.06em;
+  color: var(--rp-rank-color);
+  text-shadow: 0 6px 18px rgba(255, 225, 139, 0.22);
+  font-variant-numeric: tabular-nums;
+}
+
+.info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 4px;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+/*
+ * Stretched link: the title link is the single keyboard tab stop of the card,
+ * and its `::after` covers the whole card, so the poster and the metadata are
+ * clickable too without nesting links.
+ */
+.titleLink {
+  display: block;
+  min-width: 0;
+  color: #ffffff;
+  font-size: 0.95rem;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.titleLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--rp-radius);
+}
+
+.titleLink:hover {
+  color: var(--rp-rank-color);
+}
+
+.titleLink:focus-visible {
+  outline: 2px solid rgba(255, 225, 139, 0.75);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.cardSubtitle {
+  margin: 0;
+  color: #9aa3b5;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  margin: 2px 0 0;
+  color: #a6adbd;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   8. RESPONSIVE (6 / 5 / 4 / 3 / 2 visible cards)
+   ========================================================================== */
+@media (max-width: 1599px) {
+  .item {
+    width: calc((100% - 4 * var(--rp-gap)) / 5);
+  }
+}
+
+@media (max-width: 1279px) {
+  .item {
+    width: calc((100% - 3 * var(--rp-gap)) / 4);
+  }
+}
+
+@media (max-width: 1023px) {
+  .section {
+    --rp-gap: 18px;
+    --rp-rotate: 9deg;
+  }
+
+  .item {
+    width: calc((100% - 2 * var(--rp-gap)) / 3);
+  }
+}
+
+@media (max-width: 767px) {
+  .section {
+    --rp-gap: 14px;
+    --rp-rotate: 8deg;
+    --rp-radius: 12px;
+    --rp-perspective: 900px;
+  }
+
+  .item {
+    width: calc((100% - var(--rp-gap)) / 2);
+  }
+
+  .headerSubtitle {
+    display: none;
+  }
+
+  .track {
+    padding: 16px 4px 20px;
+  }
+
+  .rank {
+    font-size: 1.9rem;
+  }
+
+  .infoRow {
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .titleLink {
+    font-size: 0.84rem;
+  }
+
+  .cardSubtitle {
+    font-size: 0.7rem;
+  }
+
+  .meta {
+    font-size: 0.66rem;
+  }
+
+  .badge,
+  .topBadge {
+    font-size: 0.6rem;
+  }
+}
+
+/* ==========================================================================
+   9. MOTION PREFERENCES
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .posterTilt,
+  .posterFrame,
+  .titleLink,
+  .viewAll,
+  .viewAllArrow {
+    transition: none;
+  }
+
+  .track {
+    scroll-behavior: auto;
+  }
+
+  .skeletonFrame {
+    animation: none;
+  }
+}

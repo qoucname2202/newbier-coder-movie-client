@@ -4,3 +4,9 @@
  */
 export { default as MovieCardHorizontal, type MovieCardHorizontalProps } from './MovieCardHorizontal';
 export { default as MovieCardVertical, type MovieCardVerticalProps, type MovieLite } from './MovieCardVertical';
+export {
+  default as RankedPerspectiveCard,
+  type RankedPerspectiveCardProps,
+  type RankedBadge,
+  type RankedBadgeTone
+} from './RankedPerspectiveCard';

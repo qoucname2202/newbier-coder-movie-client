@@ -1,0 +1,1145 @@
+/**
+ * @file Top10SeriesRanking.module.css
+ * @description Scoped styles for the "Top 10 phim bộ hôm nay" cinematic ranking
+ * carousel. Every rule is scoped to this module, so no global style conflict
+ * can happen with the rest of the application.
+ */
+
+/* ==========================================================================
+   1. SECTION SHELL
+   ========================================================================== */
+.section {
+  position: relative;
+  background: #171a22;
+  padding: 26px 0 28px;
+  overflow: hidden;
+
+  /*
+   * Ranking rhythm and trapezoid depth.
+   *
+   * The cards are grouped in PAIRS: two neighbours of a pair are tight
+   * (`--tp-gap-small`) and the space between two pairs is wider
+   * (`--tp-gap-large`). `--tp-slant` is the height difference of the slanted
+   * top edge (the top-right corner of an odd card, the top-left corner of an
+   * even card). It is the only "perspective depth" value and is scaled down
+   * on smaller screens.
+   */
+  --tp-gap-small: 12px;
+  --tp-gap-large: 18px;
+  --tp-slant: 28px;
+  /* The slant as a share of the poster WIDTH (the SVG mask is 200x300, so the
+     6.5% of the height is 9.75 units of width, i.e. 4.875% of the width). It is
+     used to keep the corner badges below the slanted edge. */
+  --tp-mask-slant-pct: 4.875%;
+  --tp-top-badge-inset: 8px;
+
+  /*
+   * The poster silhouette, as an SVG mask (200x300 rounded trapezoid, radius
+   * 11 units ~= 11px on a desktop card). The top edge is slanted by 6.5% of
+   * the height, the mirrored variant is used on the even cards.
+   */
+  --tp-mask-odd: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cpath d='M%200.00%2011.00%20Q%200.00%200.00%2010.95%201.07%20L%20189.05%2018.43%20Q%20200.00%2019.50%20200.00%2030.50%20L%20200.00%20289.00%20Q%20200.00%20300.00%20189.00%20300.00%20L%2011.00%20300.00%20Q%200.00%20300.00%200.00%20289.00%20L%200.00%2011.00%20Z' fill='black'/%3E%3C/svg%3E");
+  --tp-mask-even: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cpath d='M%200.00%2030.50%20Q%200.00%2019.50%2010.95%2018.43%20L%20189.05%201.07%20Q%20200.00%200.00%20200.00%2011.00%20L%20200.00%20289.00%20Q%20200.00%20300.00%20189.00%20300.00%20L%2011.00%20300.00%20Q%200.00%20300.00%200.00%20289.00%20L%200.00%2030.50%20Z' fill='black'/%3E%3C/svg%3E");
+  --tp-mask-flat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cpath d='M%200.00%2011.00%20Q%200.00%200.00%2011.00%200.00%20L%20189.00%200.00%20Q%20200.00%200.00%20200.00%2011.00%20L%20200.00%20289.00%20Q%20200.00%20300.00%20189.00%20300.00%20L%2011.00%20300.00%20Q%200.00%20300.00%200.00%20289.00%20L%200.00%2011.00%20Z' fill='black'/%3E%3C/svg%3E");
+
+  /*
+   * The same silhouettes as an SVG STROKE: the gold hover highlight is painted
+   * with them, so the outline follows every slanted and rounded edge instead
+   * of a rectangular CSS border.
+   */
+  --tp-stroke-odd: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cpath d='M%200.00%2011.00%20Q%200.00%200.00%2010.95%201.07%20L%20189.05%2018.43%20Q%20200.00%2019.50%20200.00%2030.50%20L%20200.00%20289.00%20Q%20200.00%20300.00%20189.00%20300.00%20L%2011.00%20300.00%20Q%200.00%20300.00%200.00%20289.00%20L%200.00%2011.00%20Z' fill='none' stroke='%23E8C46A' stroke-width='3'/%3E%3C/svg%3E");
+  --tp-stroke-even: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cpath d='M%200.00%2030.50%20Q%200.00%2019.50%2010.95%2018.43%20L%20189.05%201.07%20Q%20200.00%200.00%20200.00%2011.00%20L%20200.00%20289.00%20Q%20200.00%20300.00%20189.00%20300.00%20L%2011.00%20300.00%20Q%200.00%20300.00%200.00%20289.00%20L%200.00%2030.50%20Z' fill='none' stroke='%23E8C46A' stroke-width='3'/%3E%3C/svg%3E");
+}
+
+.inner {
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 0 20px;
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   2. HEADER
+   ========================================================================== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  /* Compact: the heading sits close to the posters. */
+  padding: 0 0 4px;
+}
+
+.titleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #ffffff;
+  font-family: var(--font-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #7d8698;
+}
+
+.viewAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding: 0.34rem 0.78rem;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  line-height: 1;
+}
+
+.viewAll:hover {
+  color: #ffffff;
+  background: rgba(255, 225, 139, 0.14);
+  border-color: rgba(255, 225, 139, 0.4);
+}
+
+.viewAllArrow {
+  font-size: 0.72rem;
+  transition: transform 0.2s ease;
+}
+
+.viewAll:hover .viewAllArrow {
+  transform: translateX(3px);
+}
+
+/* ==========================================================================
+   3. CAROUSEL VIEWPORT & TRACK
+   ========================================================================== */
+.viewport {
+  position: relative;
+}
+
+.track {
+  display: flex;
+  align-items: flex-start;
+  /* The base gap; the alternating rhythm is applied per card below. */
+  gap: var(--tp-gap-small);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  /*
+   * Top padding = the rise of the slanted top edge + the inset of the corner
+   * badges + a small breathing room, so the tallest corner of the trapezoid
+   * (and its badges) is never clipped.
+   *
+   * No horizontal padding: the card width is a share of the track width, and
+   * any inline padding would push the seventh card into view.
+   */
+  padding: calc(var(--tp-slant) + var(--tp-top-badge-inset) + 10px) 0 22px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.track:active {
+  cursor: grabbing;
+}
+
+.track.dragging {
+  cursor: grabbing;
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.track:focus-visible {
+  outline: 2px solid rgba(255, 225, 139, 0.6);
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+
+/* ==========================================================================
+   4. CARD
+   ========================================================================== */
+.card {
+  flex: 0 0 auto;
+  /*
+   * Exactly 6 complete cards on desktop:
+   *   6 widths + 5 gaps = 100%, with 3 small (inside a pair) and 2 large
+   *   (between pairs) gaps. The width is derived from the real gaps, so the
+   *   cards are always identical and evenly distributed.
+   */
+  width: calc(
+    (100% - 3 * var(--tp-gap-small) - 2 * var(--tp-gap-large)) / 6
+  );
+  scroll-snap-align: start;
+  min-width: 0;
+}
+
+/*
+ * Alternating rhythm and mirrored trapezoids, driven by the card index.
+ *
+ * Spacing (measured between the visible poster edges):
+ *   card 1-2, 3-4, 5-6 ... -> small gap
+ *   card 2-3, 4-5, 6-7 ... -> large gap
+ * so a pair is tight and the space between two pairs is wider.
+ *
+ * Shape:
+ *   odd card  -> the top edge slopes DOWN from left to right
+ *   even card -> the top edge slopes UP from left to right
+ * Both cards of a pair therefore meet on their low corner at the top and on
+ * the same bottom baseline.
+ */
+.card:nth-child(odd) {
+  /* The base `gap` already spaces every card; odd cards add nothing. */
+  margin-right: 0;
+}
+
+.card:nth-child(even) {
+  /* Even cards open a wider gap: base gap + the extra. */
+  margin-right: calc(var(--tp-gap-large) - var(--tp-gap-small));
+}
+
+/*
+ * The last card never pushes the track wider than it is: its trailing
+ * margin would add a phantom gap at the end of the scroll.
+ */
+.card:last-child {
+  margin-right: 0;
+}
+
+/*
+ * Poster trapezoid.
+ *
+ * A BOTTOM-ALIGNED TRAPEZOID with softly rounded corners, painted with an SVG
+ * MASK on the whole poster container (image, background, gradient and the
+ * badges). The mask shape is a rounded polygon: the top edge is slanted, the
+ * bottom edge stays perfectly horizontal, both vertical sides stay straight,
+ * and every corner is rounded with the same radius (see --tp-mask-* below).
+ *
+ * The slant is 6.5% of the poster height, so the depth scales proportionally
+ * with the card on every screen without any media query, and the SVG is
+ * stretched by `preserveAspectRatio="none"` so the aspect ratio of the image
+ * itself is never touched (the image is still `object-fit: cover`).
+ */
+.posterStage {
+  position: relative;
+}
+
+/* The mask is applied to the container: every child (image, gradient and the
+   badges) is clipped to the same silhouette, so no rectangular background can
+   stick out of the poster. */
+.posterWrap {
+  -webkit-mask-image: var(--tp-mask-odd);
+  mask-image: var(--tp-mask-odd);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+}
+
+/* Even card: the mirrored silhouette. */
+.card:nth-child(even) .posterWrap {
+  -webkit-mask-image: var(--tp-mask-even);
+  mask-image: var(--tp-mask-even);
+}
+
+/* The poster itself is a plain image: the shape lives on its container. */
+.posterTilt {
+  display: block;
+}
+
+.poster {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #0f1219;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+/* Keyboard focus keeps the flat, lifted state; the mouse hover is disabled. */
+.card:focus-within {
+  z-index: 2;
+}
+
+.card:focus-within .posterWrap {
+  -webkit-mask-image: var(--tp-mask-flat);
+  mask-image: var(--tp-mask-flat);
+}
+
+.posterLink {
+  display: block;
+  text-decoration: none;
+  outline: none;
+}
+
+.posterWrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #0f1219;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  transition: box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card:focus-within .posterWrap {
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 225, 139, 0.28);
+}
+
+/* ── Stage 1: the immediate gold highlight ────────────────────────────
+   A separate layer painted with the SAME silhouette as the poster, as an
+   SVG stroke, so the outline follows the slanted and rounded edges. It is
+   purely decorative: `pointer-events: none` keeps the link clickable. */
+.posterStage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image: var(--tp-stroke-odd);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  filter: drop-shadow(0 0 6px rgba(232, 196, 106, 0.45));
+}
+
+.card:nth-child(even) .posterStage::after {
+  background-image: var(--tp-stroke-even);
+}
+
+.card:hover .posterStage::after {
+  opacity: 1;
+}
+
+/* Stage 2 is on screen: the highlight fades out under the expanded preview. */
+.card[data-preview-open='true'] .posterStage::after {
+  opacity: 0;
+}
+
+/* Corner pills over the poster (top-left): age rating + quality flag. */
+.topBadges {
+  position: absolute;
+  top: var(--tp-top-badge-inset);
+  left: var(--tp-top-badge-inset);
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+}
+
+/* On an even card the top-left corner is the LOW one: the badges are pushed
+   below the slanted edge so they never stick out of the poster. The slant is
+   6.5% of the poster height, and the poster is 3/2 of its width. */
+.card:nth-child(even) .topBadges {
+  top: calc(var(--tp-mask-slant-pct) * 1.5 + 4px);
+}
+
+.cornerBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #ffffff;
+}
+
+.cornerAge {
+  background: linear-gradient(135deg, #ff5f9e, #b23cff);
+}
+
+.cornerQuality {
+  background: rgba(9, 11, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.poster {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #0f1219;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   5. EPISODE BADGES (overlay, bottom-right of the poster)
+   ========================================================================== */
+.badges {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 26px 8px 8px;
+  background: linear-gradient(to top, rgba(5, 7, 11, 0.92) 0%, rgba(5, 7, 11, 0.55) 55%, transparent 100%);
+  pointer-events: none;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: #ffffff;
+  background: rgba(9, 11, 16, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.badgeGreen {
+  background: #1c9c55;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.badgeBlue {
+  background: #2f7fd0;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.badgeComplete {
+  background: rgba(9, 11, 16, 0.85);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   6. RANK NUMBER + INFO
+   ========================================================================== */
+.infoRow {
+  display: flex;
+  /* Centre the whole rank + text group inside the card (not the carousel). */
+  justify-content: center;
+  align-items: center;
+  /* The gap between the rank column and the text block. */
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 0 2px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.rank {
+  /* A fixed column keeps 1-digit and 2-digit ranks on the same text start. */
+  flex: 0 0 2ch;
+  flex-shrink: 0;
+  width: 2ch;
+  text-align: center;
+  /* Warm metallic gold gradient, clipped to the glyphs. */
+  font-size: clamp(3rem, 3.6vw, 3.75rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: #e8c17a;
+  background: linear-gradient(180deg, #fff1c4 0%, #e8c17a 48%, #b98a3c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 2px 8px rgba(232, 193, 122, 0.18);
+  font-family: var(--font-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.info {
+  /* The info column may shrink below its content width so ellipsis works. */
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.title {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #ffffff;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.card:hover .title {
+  color: #ffe18b;
+}
+.originalTitle {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: #9aa3b5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metaRow {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #a6adbd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   7. NAVIGATION (left / right edges, centred on the poster area only)
+   ========================================================================== */
+.navOverlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* Same offset as the track's top padding, so the overlay starts where the
+     posters start (excluding the ranking/title row below). */
+  top: calc(var(--tp-slant) + var(--tp-top-badge-inset) + 10px);
+  z-index: 6;
+  pointer-events: none;
+  /* Height must equal exactly ONE poster (aspect ratio 2:3 => 1.5 x card
+     width). Percentage padding always resolves against WIDTH, so this is
+     stable at every breakpoint; percentage HEIGHT would not be. The buttons
+     below use top:50% inside this poster-height box. */
+  --tp-card-w: calc(
+    (100% - 3 * var(--tp-gap-small) - 2 * var(--tp-gap-large)) / 6
+  );
+  padding-top: calc(var(--tp-card-w) * 1.5);
+}
+
+.navBtn {
+  position: absolute;
+  top: 50%;
+  pointer-events: auto;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  line-height: 1;
+  background: rgba(10, 13, 19, 0.72);
+  color: #ffffff;
+  /* Subtle light border, white chevron. */
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background 0.22s ease, color 0.22s ease, border-color 0.22s ease,
+    opacity 0.22s ease, transform 0.22s ease;
+}
+
+.navBtn svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+.navBtnPrev {
+  left: 6px;
+}
+
+.navBtnNext {
+  right: 6px;
+}
+
+.navBtn:hover:not(:disabled) {
+  background: rgba(10, 13, 19, 0.92);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.9);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.navBtn:focus-visible {
+  outline: 2px solid rgba(255, 225, 139, 0.85);
+  outline-offset: 2px;
+}
+
+/* Hidden at the beginning / end (no loop mode in this carousel). */
+.navBtn:disabled {
+  opacity: 0;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   7.5 HOVER PREVIEW (floating popup, rendered in a portal)
+   ========================================================================== */
+.preview {
+  position: fixed;
+  z-index: 1200;
+  /*
+   * The width is computed by the component (1.8-1.9x the poster width, at
+   * most 540px, clamped to the viewport) and passed through this variable.
+   */
+  width: var(--preview-width, 530px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 17px;
+  overflow: hidden;
+  background: #12151d;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: scale(0.96);
+  transform-origin: top center;
+  animation: previewIn 0.29s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: opacity, transform;
+}
+
+@keyframes previewIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ── Trailer area (16:9) ─────────────────────────────────────────────── */
+.previewTrailer {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b0d12;
+  overflow: hidden;
+}
+
+.previewBackdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Only a slight dimming: the artwork keeps its colours and brightness. */
+  filter: brightness(0.85);
+}
+
+.previewIframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  /* The preview is a visual hint: the YouTube UI stays out of the way. */
+  pointer-events: none;
+}
+
+.previewTrailerFade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 55%;
+  background: linear-gradient(to top, #12151d 0%, rgba(18, 21, 29, 0.75) 45%, transparent 100%);
+  pointer-events: none;
+}
+
+.previewImdb {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #171a22;
+  background: linear-gradient(135deg, #ffe18b, #f0b429);
+}
+
+.previewSoundBtn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(9, 11, 16, 0.72);
+  color: #ffffff;
+  font-size: 0.72rem;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.previewSoundBtn:hover {
+  background: rgba(229, 9, 20, 0.9);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.previewEpisodeBadge {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #ffffff;
+  background: rgba(9, 11, 16, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* ── Information area (its own block below the trailer) ─────────────── */
+.previewBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* 16px of internal padding on every side (the spec asks 12-16px). */
+  padding: 16px;
+  position: relative;
+  z-index: 1;
+  background: #12151d;
+}
+
+.previewTitle {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.previewOriginTitle {
+  margin: -4px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: #9aa3b5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Action row ─────────────────────────────────────────────────────── */
+.previewActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.previewWatchNow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-decoration: none;
+  background: #e50914;
+  box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35);
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.previewWatchNow:hover {
+  background: #ff1824;
+  box-shadow: 0 6px 20px rgba(229, 9, 20, 0.5);
+}
+
+.previewIconBtn {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: #ffffff;
+  font-size: 0.76rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.previewIconBtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.previewIconBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.previewIconBtnActive {
+  color: #ffe18b;
+  border-color: rgba(255, 225, 139, 0.55);
+}
+
+/* The details button is pushed to the far right. */
+.previewDetailsBtn {
+  margin-left: auto;
+}
+
+/* ── Metadata row ───────────────────────────────────────────────────── */
+.previewMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: #a6adbd;
+}
+
+.previewMetaRating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: #1c9c55;
+}
+
+.previewMetaRating svg {
+  color: #1c9c55;
+}
+
+.previewMetaYear {
+  color: #8b93a3;
+}
+
+.previewBadgeAge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(229, 9, 20, 0.78);
+}
+
+.previewBadgeQuality {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  color: #dfe4ee;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.previewBadgeTmdb {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  color: #7fd4ff;
+  background: rgba(47, 127, 208, 0.22);
+  border: 1px solid rgba(127, 212, 255, 0.3);
+}
+
+.previewEpisodeStatus {
+  margin-left: auto;
+  color: #8b93a3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+}
+
+/* The divider below the metadata row: it always separates the metadata
+   from the genres, even when the movie has no genre. */
+.previewMetaDivider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ── Divider + genres ──────────────────────────────────────────────── */
+.previewGenres {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #8b93a3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   8. SKELETON
+   ========================================================================== */
+.skeletonPoster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 16px;
+  background: linear-gradient(100deg, #1b1f28 30%, #242a35 50%, #1b1f28 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+.skeletonLine {
+  height: 12px;
+  border-radius: 6px;
+  background: #1b1f28;
+  margin-top: 12px;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ==========================================================================
+   9. RESPONSIVE
+   ========================================================================== */
+@media (max-width: 1279px) {
+  .card {
+    /* 5 cards: 2 small + 2 large gaps. */
+    width: calc(
+      (100% - 2 * var(--tp-gap-small) - 2 * var(--tp-gap-large)) / 5
+    );
+  }
+
+  /* Keep the nav overlay exactly one poster high at this breakpoint. */
+  .navOverlay {
+    --tp-card-w: calc((100% - 2 * var(--tp-gap-small) - 2 * var(--tp-gap-large)) / 5);
+  }
+}
+
+@media (max-width: 1023px) {
+  .section {
+    /* The depth shrinks with the card: a 28px rise would eat a third of a
+       tablet poster. */
+    --tp-slant: 18px;
+  }
+
+  .card {
+    /* 3 cards: 1 small + 1 large gap. */
+    width: calc(
+      (100% - var(--tp-gap-small) - var(--tp-gap-large)) / 3
+    );
+  }
+
+  .rank {
+    font-size: clamp(2rem, 5vw, 2.9rem);
+  }
+
+  /* Keep the nav overlay exactly one poster high at this breakpoint. */
+  .navOverlay {
+    --tp-card-w: calc((100% - var(--tp-gap-small) - var(--tp-gap-large)) / 3);
+  }
+}
+
+@media (max-width: 767px) {
+  .section {
+    --tp-gap-small: 10px;
+    --tp-gap-large: 14px;
+    --tp-slant: 12px;
+    --tp-top-badge-inset: 6px;
+    padding: 20px 0 22px;
+    border-radius: 16px;
+  }
+
+  .header {
+    padding: 0 0 14px;
+  }
+
+  .subtitle {
+    display: none;
+  }
+
+  .track {
+    padding: calc(var(--tp-slant) + var(--tp-top-badge-inset) + 8px) 0 10px;
+  }
+
+  .card {
+    /* Roughly 1.7 cards per screen: the next card peeks to invite a swipe. */
+    width: calc(
+      (100% - var(--tp-gap-small) - 0.7 * var(--tp-gap-large)) / 1.7
+    );
+  }
+
+  .navOverlay {
+    top: calc(var(--tp-slant) + var(--tp-top-badge-inset) + 8px);
+    --tp-card-w: calc((100% - var(--tp-gap-small) - 0.7 * var(--tp-gap-large)) / 1.7);
+  }
+
+  .posterWrap {
+    border-radius: 13px;
+  }
+
+  .infoRow {
+    gap: 12px;
+    margin-top: 10px;
+  }
+
+  .navBtn {
+    width: 44px;
+    height: 44px;
+    font-size: 0.9rem;
+  }
+
+  .rank {
+    font-size: 2.05rem;
+  }
+
+  .title {
+    font-size: 0.84rem;
+  }
+
+  .originalTitle {
+    font-size: 0.7rem;
+  }
+
+  .metaRow {
+    font-size: 0.66rem;
+  }
+
+  .badge {
+    font-size: 0.62rem;
+    padding: 2.5px 6px;
+  }
+
+  .badges {
+    padding: 22px 6px 6px;
+  }
+
+  .topBadges {
+    top: var(--tp-top-badge-inset);
+    left: var(--tp-top-badge-inset);
+  }
+
+  .card:nth-child(even) .topBadges {
+    top: calc(var(--tp-mask-slant-pct) * 1.5 + 3px);
+  }
+}
+
+@media (max-width: 380px) {
+  .card {
+    width: calc(
+      (100% - 0.6 * var(--tp-gap-small) - 0.6 * var(--tp-gap-large)) / 1.6
+    );
+  }
+
+  .navOverlay {
+    --tp-card-w: calc(
+      (100% - 0.6 * var(--tp-gap-small) - 0.6 * var(--tp-gap-large)) / 1.6
+    );
+  }
+
+  .rank {
+    font-size: 1.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    scroll-behavior: auto;
+  }
+
+  .skeletonPoster {
+    animation: none;
+  }
+
+  .posterTilt,
+  .poster,
+  .posterWrap,
+  .posterStage::after {
+    transition: none;
+  }
+
+  .preview {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Touch / coarse-pointer devices have no real hover: the popup is never
+   opened there (the card keeps its existing tap-to-open behaviour). */
+@media (hover: none), (pointer: coarse) {
+  .preview {
+    display: none;
+  }
+}
