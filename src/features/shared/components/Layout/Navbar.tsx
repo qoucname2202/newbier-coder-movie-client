@@ -14,7 +14,8 @@ import {
   FaTimesCircle,
   FaChevronDown,
   FaChevronRight,
-  FaCog
+  FaCog,
+  FaPlay
 } from 'react-icons/fa';
 import { useRouter } from 'next/router';
 import { getApiOrigin } from '@/config/apiBase';
@@ -108,14 +109,19 @@ interface SearchResultActor {
 interface SearchResultMovie {
   name?: string;
   title?: string;
+  originName?: string;
   origin_name?: string;
   original_title?: string;
   year?: number | string;
   chieurap?: boolean;
   quality?: string;
+  lang?: string;
+  episodeCurrent?: string;
   episode_current?: string;
   time?: string;
   type?: string;
+  posterUrl?: string;
+  thumbUrl?: string;
   poster_url?: string;
   thumb_url?: string;
   slug?: string;
@@ -305,6 +311,16 @@ const Navbar: React.FC = () => {
   const feedbackRef = useRef<HTMLDivElement | null>(null);
   const navRef = useRef<HTMLUListElement | null>(null);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
+  const liveSearchSeqRef = useRef<number>(0);
+  const lastLiveSearchKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+      if (searchAbortRef.current) searchAbortRef.current.abort();
+    };
+  }, []);
 
   const [indicatorStyle, setIndicatorStyle] = useState<IndicatorStyle>({
     left: 0,
@@ -429,45 +445,71 @@ const Navbar: React.FC = () => {
     return () => window.removeEventListener('resize', updateIndicator);
   }, [router.pathname, router.query]);
 
-  const fetchLiveSearch = async (queryText: string): Promise<void> => {
+  /**
+   * Fetches live movie and actor search results for the navbar dropdown.
+   *
+   * Deduplicates repeated focus calls for the same query and aborts stale
+   * in-flight requests so older responses never overwrite newer ones.
+   */
+  const fetchLiveSearch = async (queryText: string, force = false): Promise<void> => {
     const q = (queryText || '').trim();
+    if (!force && lastLiveSearchKeyRef.current === q) {
+      return;
+    }
+
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+    const seq = ++liveSearchSeqRef.current;
+
     setSearchDropdownLoading(true);
 
     try {
       if (!q) {
         const [latestMovies, tmdbActors] = await Promise.all([
           movieService.getHeroMovies(NAVBAR_SEARCH_CONFIG.movieLimit).catch(() => []),
-          fetch(`${TMDB_CONFIG.baseUrl}/person/popular?api_key=${TMDB_CONFIG.apiKey}&language=vi-VN&page=1`)
-            .then((res) => res.ok ? res.json() : { results: [] })
+          fetch(`${TMDB_CONFIG.baseUrl}/person/popular?api_key=${TMDB_CONFIG.apiKey}&language=vi-VN&page=1`, {
+            signal: controller.signal
+          })
+            .then((res) => (res.ok ? res.json() : { results: [] }))
             .then((data: { results?: SearchResultActor[] }) => (data.results || []).slice(0, NAVBAR_SEARCH_CONFIG.actorLimit))
             .catch(() => [])
         ]);
 
+        if (controller.signal.aborted || seq !== liveSearchSeqRef.current) return;
         setSearchMoviesResult(Array.isArray(latestMovies) ? (latestMovies as SearchResultMovie[]) : []);
         setSearchActorsResult(Array.isArray(tmdbActors) ? tmdbActors : []);
+        lastLiveSearchKeyRef.current = q;
       } else {
         const [moviesResp, tmdbActors] = await Promise.all([
-          safeFetchJson(apiPath(`moviesList`) + `?search=${encodeURIComponent(q)}&limit=${NAVBAR_SEARCH_CONFIG.movieLimit}`, {}, null)
-            .then((res: unknown) => {
-              const list = extractMovieList(res);
-              if (Array.isArray(list) && list.length > 0) return list;
-              return safeFetchJson(apiPath(`moviesSearch`) + `?q=${encodeURIComponent(q)}`, {}, [])
-                .then(extractMovieList);
-            })
+          safeFetchJson(
+            apiPath(`moviesSearch`) + `?q=${encodeURIComponent(q)}&page=1&limit=${NAVBAR_SEARCH_CONFIG.movieLimit}`,
+            { signal: controller.signal },
+            []
+          )
+            .then(extractMovieList)
             .catch(() => []),
-          fetch(`${TMDB_CONFIG.baseUrl}/search/person?api_key=${TMDB_CONFIG.apiKey}&query=${encodeURIComponent(q)}&language=vi-VN&page=1`)
-            .then((res) => res.ok ? res.json() : { results: [] })
+          fetch(`${TMDB_CONFIG.baseUrl}/search/person?api_key=${TMDB_CONFIG.apiKey}&query=${encodeURIComponent(q)}&language=vi-VN&page=1`, {
+            signal: controller.signal
+          })
+            .then((res) => (res.ok ? res.json() : { results: [] }))
             .then((data: { results?: SearchResultActor[] }) => (data.results || []).slice(0, NAVBAR_SEARCH_CONFIG.actorLimit))
             .catch(() => [])
         ]);
 
+        if (controller.signal.aborted || seq !== liveSearchSeqRef.current) return;
         setSearchMoviesResult(Array.isArray(moviesResp) ? (moviesResp as SearchResultMovie[]) : []);
         setSearchActorsResult(Array.isArray(tmdbActors) ? tmdbActors : []);
+        lastLiveSearchKeyRef.current = q;
       }
-    } catch (err) {
-
+    } catch {
+      // Ignore aborted/failed live search; state falls back to empty results
     } finally {
-      setSearchDropdownLoading(false);
+      if (seq === liveSearchSeqRef.current) {
+        setSearchDropdownLoading(false);
+      }
     }
   };
 
@@ -475,13 +517,14 @@ const Navbar: React.FC = () => {
     const newQuery = e.target.value;
     setSearchQuery(newQuery);
     setShowSearchDropdown(true);
+    lastLiveSearchKeyRef.current = null;
 
     if (searchDebounceRef.current) {
       clearTimeout(searchDebounceRef.current);
     }
 
     searchDebounceRef.current = setTimeout(() => {
-      fetchLiveSearch(newQuery);
+      void fetchLiveSearch(newQuery, true);
     }, NAVBAR_SEARCH_CONFIG.debounceMs);
   };
 
@@ -499,10 +542,10 @@ const Navbar: React.FC = () => {
   };
 
   const toggleSearchInput = (): void => {
-    setShowSearchInput(!showSearchInput);
-    if (!showSearchInput) {
+    const nextOpen = !showSearchInput;
+    setShowSearchInput(nextOpen);
+    if (nextOpen) {
       setShowSearchDropdown(true);
-      fetchLiveSearch(searchQuery);
     }
   };
 
@@ -668,11 +711,11 @@ const Navbar: React.FC = () => {
                   <div className="search-items-list">
                     {searchMoviesResult.map((movie) => {
                       const title: string = movie.name || movie.title || 'Phim chưa đặt tên';
-                      const originalTitle: string = movie.origin_name || movie.original_title || '';
+                      const originalTitle: string = movie.originName || movie.origin_name || movie.original_title || '';
                       const year: number | string = movie.year || (movie.createdAt ? new Date(movie.createdAt).getFullYear() : '2026');
                       const ratingBadge: string = movie.chieurap ? 'Chiếu Rạp' : (movie.quality || 'P');
-                      const episodeBadge: string = movie.episode_current || movie.time || (movie.type === 'series' ? 'Nhiều tập' : 'Full');
-                      const posterUrl: string = movie.poster_url || movie.thumb_url || LOCAL_DEFAULT_POSTER;
+                      const episodeBadge: string = movie.episodeCurrent || movie.episode_current || movie.time || (movie.type === 'series' ? 'Nhiều tập' : 'Full');
+                      const posterUrl: string = movie.poster_url || movie.posterUrl || movie.thumb_url || movie.thumbUrl || LOCAL_DEFAULT_POSTER;
                       const movieSlug: string = String(movie.slug || movie.id || movie._id || '');
 
                       return (
@@ -694,6 +737,9 @@ const Navbar: React.FC = () => {
                                 e.currentTarget.src = LOCAL_DEFAULT_POSTER;
                               }}
                             />
+                            <div className="movie-thumb-play" aria-hidden="true">
+                              <FaPlay />
+                            </div>
                           </div>
 
                           <div className="movie-row-content">
@@ -709,6 +755,9 @@ const Navbar: React.FC = () => {
                               <span className="meta-badge badge-rating">{ratingBadge}</span>
                               <span className="meta-badge badge-year">{String(year)}</span>
                               <span className="meta-badge badge-episode">{episodeBadge}</span>
+                              {movie.lang && (
+                                <span className="meta-badge badge-lang">{String(movie.lang)}</span>
+                              )}
                             </div>
                           </div>
                         </Link>
@@ -1735,19 +1784,20 @@ const Navbar: React.FC = () => {
 
         .search-dual-dropdown {
           position: absolute;
-          top: calc(100% + 10px);
+          top: calc(100% + 12px);
           right: 0;
-          width: 440px;
-          max-width: min(440px, calc(100vw - 32px));
-          max-height: 520px;
+          width: 490px;
+          max-width: min(490px, calc(100vw - 32px));
+          max-height: 540px;
           display: flex;
           flex-direction: column;
-          background: rgba(13, 17, 24, 0.97);
-          backdrop-filter: blur(24px);
-          -webkit-backdrop-filter: blur(24px);
+          background: linear-gradient(180deg, rgba(16, 20, 28, 0.98) 0%, rgba(10, 12, 18, 0.98) 100%);
+          backdrop-filter: blur(26px);
+          -webkit-backdrop-filter: blur(26px);
           border: 1px solid rgba(255, 255, 255, 0.12);
+          border-top: 2px solid rgba(229, 9, 20, 0.75);
           border-radius: 16px;
-          box-shadow: 0 20px 48px rgba(0, 0, 0, 0.75), 0 0 1px rgba(255, 255, 255, 0.15);
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 24px rgba(229, 9, 20, 0.1);
           overflow: hidden;
           z-index: 1060;
         }
@@ -1830,37 +1880,72 @@ const Navbar: React.FC = () => {
         .search-items-list {
           display: flex;
           flex-direction: column;
-          gap: 3px;
+          gap: 6px;
         }
 
         .search-movie-row {
           display: flex;
           align-items: center;
-          gap: 10px;
-          padding: 6px 8px;
-          border-radius: 8px;
+          gap: 12px;
+          padding: 8px 10px;
+          border-radius: 12px;
+          border: 1px solid transparent;
+          background: rgba(255, 255, 255, 0.02);
           text-decoration: none;
-          transition: background 0.15s ease, transform 0.15s ease;
+          transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
         }
 
         .search-movie-row:hover {
-          background: rgba(255, 255, 255, 0.06);
-          transform: translateX(2px);
+          background: linear-gradient(90deg, rgba(229, 9, 20, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
+          border-color: rgba(229, 9, 20, 0.35);
+          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+          transform: translateX(3px);
         }
 
         .movie-thumb-wrapper {
-          width: 38px;
-          height: 52px;
+          position: relative;
+          width: 48px;
+          height: 68px;
           flex-shrink: 0;
-          border-radius: 5px;
+          border-radius: 8px;
           overflow: hidden;
-          background: #1e293b;
+          background: #141822;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
         }
 
         .movie-thumb-img {
           width: 100%;
           height: 100%;
           object-fit: cover;
+          transition: transform 0.3s ease, filter 0.25s ease;
+        }
+
+        .search-movie-row:hover .movie-thumb-img {
+          transform: scale(1.06);
+          filter: brightness(0.75);
+        }
+
+        .movie-thumb-play {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          opacity: 0;
+          color: #ffffff;
+          font-size: 11px;
+          background: rgba(229, 9, 20, 0.35);
+          transition: opacity 0.2s ease;
+        }
+
+        .movie-thumb-play svg {
+          transform: translateX(1px);
+          filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+        }
+
+        .search-movie-row:hover .movie-thumb-play {
+          opacity: 1;
         }
 
         .movie-row-content {
@@ -1869,13 +1954,18 @@ const Navbar: React.FC = () => {
         }
 
         .movie-row-name {
-          font-size: 13.5px;
-          font-weight: 600;
-          color: #ffffff;
+          font-size: 14px;
+          font-weight: 700;
+          color: #f8fafc;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          line-height: 1.3;
+          line-height: 1.35;
+          transition: color 0.2s ease;
+        }
+
+        .search-movie-row:hover .movie-row-name {
+          color: #ff4d58;
         }
 
         .movie-row-origin {
@@ -1884,39 +1974,48 @@ const Navbar: React.FC = () => {
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          line-height: 1.2;
-          margin-top: 1px;
+          line-height: 1.3;
+          margin-top: 2px;
         }
 
         .movie-row-badges {
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           gap: 5px;
-          margin-top: 4px;
+          margin-top: 6px;
         }
 
         .meta-badge {
-          font-size: 10px;
+          font-size: 10.5px;
           font-weight: 600;
-          padding: 1px 5px;
-          border-radius: 4px;
-          line-height: 1.3;
+          padding: 2px 7px;
+          border-radius: 5px;
+          line-height: 1.25;
         }
 
         .badge-rating {
-          background: rgba(229, 9, 20, 0.2);
-          color: #ff6b6b;
-          border: 1px solid rgba(229, 9, 20, 0.3);
+          background: rgba(229, 9, 20, 0.22);
+          color: #ff6b74;
+          border: 1px solid rgba(229, 9, 20, 0.4);
         }
 
         .badge-year {
-          background: rgba(255, 255, 255, 0.07);
+          background: rgba(255, 255, 255, 0.08);
           color: #e2e8f0;
+          border: 1px solid rgba(255, 255, 255, 0.1);
         }
 
         .badge-episode {
-          background: rgba(56, 189, 248, 0.15);
-          color: #38bdf8;
+          background: rgba(16, 185, 129, 0.16);
+          color: #34d399;
+          border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .badge-lang {
+          background: rgba(255, 255, 255, 0.06);
+          color: #cbd5e1;
+          border: 1px solid rgba(255, 255, 255, 0.1);
         }
 
         .search-actor-row {

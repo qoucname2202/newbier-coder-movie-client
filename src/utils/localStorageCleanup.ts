@@ -44,7 +44,10 @@ const LEGACY_TOKEN_KEYS = [
   'token',
   'authToken',
   'refresh_token',
-  'backendToken'
+  'backendToken',
+  'comment-cache',
+  'user-store',
+  'movie_snapshot_cache_v1'
 ] as const;
 
 /**

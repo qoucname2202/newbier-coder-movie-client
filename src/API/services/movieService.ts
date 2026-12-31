@@ -591,19 +591,30 @@ const movieService = {
    * @param filters - The optional filters (category, country, year, type,
    *                  duration).
    * @param page - The page to load, starting at 1.
-   * @param size - The number of results per page.
-   * @returns The hits of the search, plus the total and the max score.
+   * @param limit - The number of results per page (default 20).
+   * @param signal - Optional AbortSignal to cancel in-flight requests.
+   * @returns The hits of the search, plus total, maxScore, and pagination metadata.
    */
   searchMovies: async (
     query: string,
     filters: { category?: string; country?: string; year?: string; type?: string; duration?: string } = {},
     page = 1,
-    size = 20
-  ): Promise<{ hits: RawMovie[]; total: number; maxScore: number }> => {
+    limit = 20,
+    signal?: AbortSignal
+  ): Promise<{
+    hits: RawMovie[];
+    total: number;
+    maxScore: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrevious: boolean;
+  }> => {
     const params = new URLSearchParams();
     if (query) params.append('q', query);
     params.append('page', String(page));
-    params.append('size', String(size));
+    params.append('limit', String(limit));
     if (filters.category) params.append('category', filters.category);
     if (filters.country) params.append('country', filters.country);
     if (filters.year) params.append('year', filters.year);
@@ -612,22 +623,52 @@ const movieService = {
     params.append('search_description', 'true');
     params.append('search_all_fields', 'true');
 
-    // Backend v1: the search route is `/movies/search` (verified: `/search`
-    // answers 404 "Route not found", `/movies/search` answers 401 "Missing
-    // Bearer token"). The route `/search` used to be called here, so every
-    // search page received an empty list.
-    const result = await safeFetchJson<EnvelopeResponse<{ hits?: RawMovie[]; total?: number; maxScore?: number }>>(
+    interface SearchDataPayload {
+      data?: RawMovie[];
+      hits?: RawMovie[];
+      total?: number;
+      page?: number;
+      limit?: number;
+      totalPages?: number;
+      hasNext?: boolean;
+      hasPrevious?: boolean;
+      maxScore?: number;
+    }
+
+    // Backend v1: `/movies/search?q=...&page=1&limit=20` returns
+    // `{ responseStatus, responseData: { data, total, page, limit, totalPages, hasNext, hasPrevious } }`.
+    const result = await safeFetchJson<EnvelopeResponse<SearchDataPayload> & SearchDataPayload>(
       apiPath(`moviesSearch`) + `?${params.toString()}`,
-      {},
+      { signal },
       { hits: [], total: 0, maxScore: 0 }
     );
-    const fallbackList = result?.hits || [];
-    const list = extractMovieList(result) || fallbackList;
+
+    const payload: SearchDataPayload =
+      (result?.responseData as SearchDataPayload | undefined) ||
+      (result?.data as SearchDataPayload | undefined) ||
+      result ||
+      {};
+
+    const fallbackList = payload.hits || result?.hits || [];
+    const extracted = extractMovieList(result);
+    const list = extracted.length > 0 ? extracted : (Array.isArray(fallbackList) ? fallbackList.map(withImageAliases) : []);
+    const total = typeof payload.total === 'number' ? payload.total : list.length;
+    const resolvedLimit = typeof payload.limit === 'number' && payload.limit > 0 ? payload.limit : limit;
+    const resolvedPage = typeof payload.page === 'number' && payload.page > 0 ? payload.page : page;
+    const totalPages =
+      typeof payload.totalPages === 'number'
+        ? payload.totalPages
+        : Math.ceil(total / resolvedLimit);
 
     return {
       hits: Array.isArray(list) ? list : [],
-      total: (result as { total?: number } | null)?.total || list.length,
-      maxScore: (result as { maxScore?: number } | null)?.maxScore || 0
+      total,
+      maxScore: payload.maxScore ?? 0,
+      page: resolvedPage,
+      limit: resolvedLimit,
+      totalPages,
+      hasNext: Boolean(payload.hasNext),
+      hasPrevious: Boolean(payload.hasPrevious)
     };
   },
 

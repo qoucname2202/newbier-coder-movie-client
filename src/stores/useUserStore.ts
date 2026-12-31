@@ -21,7 +21,6 @@
  */
 
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
 import { getMemoryAccessToken } from '@/utils/accessTokenStore';
 
 // ============================================================
@@ -175,11 +174,10 @@ const readStoredAccessToken = (): string | null => {
 // ============================================================
 
 export const useUserStore = create<UserStoreState & UserStoreActions>()(
-  persist(
-    (set, get) => ({
-      // ---- Initial State ----
-      token: null,
-      isAuthenticated: false,
+  (set, get) => ({
+    // ---- Initial State ----
+    token: readStoredAccessToken(),
+    isAuthenticated: Boolean(readStoredAccessToken()),
       profileCache: null,
       favoritesCache: {},
       favoritesList: null,
@@ -343,66 +341,7 @@ export const useUserStore = create<UserStoreState & UserStoreActions>()(
           favoritesList: null
         });
       }
-    }),
-    {
-      // ===== PERSIST CONFIG =====
-      name: 'user-store',
-      storage: createJSONStorage(() => localStorage),
-
-      // Persisted: the favorite states only. They change the UI as soon as
-      // the page is loaded again.
-      // Not persisted:
-      // - the token and `isAuthenticated`: `authService` owns the session.
-      //   Keeping a second copy here produced the "the token exists but
-      //   `isAuthenticated` is false" (and the opposite) mismatches.
-      // - the profile cache and the favorites list: they are fetched again
-      //   from the backend.
-      partialize: (state) => ({
-        favoritesCache: state.favoritesCache
-      }),
-
-      // The persisted format changed: the token and `isAuthenticated` are not
-      // stored anymore. The old values are dropped when the store is read.
-      // The `merge` hook is used (and not only `migrate`) because the data
-      // written by the previous version has no version number, so `migrate`
-      // would never run for it.
-      version: 2,
-      migrate: (persistedState: unknown): unknown => {
-        if (!persistedState || typeof persistedState !== 'object') return persistedState;
-        const state = { ...(persistedState as Record<string, unknown>) };
-        delete state.token;
-        delete state.isAuthenticated;
-        return state;
-      },
-      merge: (persistedState: unknown, currentState: UserStoreState & UserStoreActions) => {
-        const base = currentState as unknown as Record<string, unknown>;
-        if (!persistedState || typeof persistedState !== 'object') {
-          return currentState;
-        }
-        const persisted = { ...(persistedState as Record<string, unknown>) };
-        // The auth state is never restored from the storage.
-        delete persisted.token;
-        delete persisted.isAuthenticated;
-        return { ...base, ...persisted } as unknown as UserStoreState & UserStoreActions;
-      },
-
-      onRehydrateStorage: () => (state) => {
-        if (!state) return;
-
-        // The expired entries are dropped.
-        state.clearExpiredCache();
-
-        // The auth state is restored from the real storage, so the store can
-        // never disagree with the session.
-        try {
-          const token = readStoredAccessToken();
-          state.setToken(token);
-        } catch {
-          state.setToken(null);
-        }
-      }
-    }
-  )
+    })
 );
 
 // The selector helpers keep the components from re-rendering when they only

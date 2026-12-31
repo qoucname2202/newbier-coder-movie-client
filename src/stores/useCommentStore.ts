@@ -14,7 +14,6 @@
  */
 
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
 
 // ============================================================
 // TYPES
@@ -158,8 +157,7 @@ const isExpired = (timestamp: number, ttlMs: number): boolean => {
 // ============================================================
 
 export const useCommentStore = create<CommentStoreState & CommentStoreActions>()(
-  persist(
-    (set, get) => ({
+  (set, get) => ({
       // ---- Initial State ----
       movieComments: {},
       topCommentsWeek: null,
@@ -324,54 +322,7 @@ export const useCommentStore = create<CommentStoreState & CommentStoreActions>()
           liveBuzz: null
         });
       }
-    }),
-    {
-      // ===== PERSIST CONFIG =====
-      name: 'comment-cache',
-      storage: createJSONStorage(() => localStorage),
-
-      // Only the comment data is persisted. The loading states are not,
-      // because a page that is reloaded must show the loading state again.
-      // The live buzz is NOT persisted: it is a continuous feed with a 30
-      // second TTL, so keeping it in `localStorage` only produced writes
-      // that were outdated a few seconds later.
-      partialize: (state) => ({
-        movieComments: state.movieComments,
-        topCommentsWeek: state.topCommentsWeek,
-        topCommentsMonth: state.topCommentsMonth,
-        topCommentsAll: state.topCommentsAll
-      }),
-
-      onRehydrateStorage: () => (state) => {
-        if (state) {
-          state.clearExpiredCache();
-        }
-      },
-
-      // The persisted format changed: the live buzz is not stored anymore.
-      // The old value is dropped when the store is read. The `merge` hook is
-      // used (and not only `migrate`) because the data written by the
-      // previous version has no version number, so `migrate` would never run
-      // for it.
-      version: 2,
-      migrate: (persistedState: unknown): unknown => {
-        if (!persistedState || typeof persistedState !== 'object') return persistedState;
-        const state = { ...(persistedState as Record<string, unknown>) };
-        delete state.liveBuzz;
-        return state;
-      },
-      merge: (persistedState: unknown, currentState: CommentStoreState & CommentStoreActions) => {
-        const base = currentState as unknown as Record<string, unknown>;
-        if (!persistedState || typeof persistedState !== 'object') {
-          return currentState;
-        }
-        const persisted = { ...(persistedState as Record<string, unknown>) };
-        // The live buzz is an in-memory cache only.
-        delete persisted.liveBuzz;
-        return { ...base, ...persisted } as unknown as CommentStoreState & CommentStoreActions;
-      }
-    }
-  )
+    })
 );
 
 export default useCommentStore;

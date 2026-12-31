@@ -33,12 +33,12 @@ import { useFavoritesStore } from '@/stores/useFavoritesStore';
 import watchlistService from '@/API/services/watchlistService';
 import type { Top10SeriesMovie } from './Top10SeriesRankingSection';
 
-/** The preferred width of the popup on desktop (the spec asks 520-540px). */
-const PREVIEW_WIDTH = 530;
-/** The cap of the popup on desktop (the spec asks at most ~540px). */
-const MAX_PREVIEW_WIDTH = 540;
-/** The width of the popup, as a share of the poster width (1.8-1.9x). */
-const PREVIEW_WIDTH_RATIO = 1.85;
+/** The preferred width of the popup on desktop (balanced cinema card). */
+const PREVIEW_WIDTH = 430;
+/** The cap of the popup on desktop. */
+const MAX_PREVIEW_WIDTH = 450;
+/** The width of the popup, as a share of the poster width. */
+const PREVIEW_WIDTH_RATIO = 1.62;
 /** The upward offset of the popup from the top edge of the poster. */
 const ANCHOR_OFFSET = 24;
 /** The margin kept between the popup and the viewport edges. */
