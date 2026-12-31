@@ -27,7 +27,7 @@
 }
 
 .titleLink:hover {
-  color: #facc15;
+  color: #ef4444;
 }
 
 .title {
@@ -63,7 +63,7 @@
 }
 
 .viewAllLink:hover {
-  color: #ffffff;
+  color: #ef4444;
 }
 
 /* 3D Coverflow Stage */
@@ -152,8 +152,8 @@
 }
 
 .slideActive .card {
-  border-color: rgba(216, 200, 154, 0.42);
-  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.82);
+  border-color: rgba(229, 9, 20, 0.45);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.82), 0 0 24px rgba(229, 9, 20, 0.14);
 }
 
 .cardLink {
@@ -230,8 +230,8 @@
   flex-shrink: 0;
   border-radius: 7px;
   padding: 1.5px;
-  background: linear-gradient(to bottom, #e4d4a6, #c4a15a, #8f6f32);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65), 0 0 10px rgba(196, 165, 116, 0.4);
+  background: linear-gradient(to bottom, #ff4d58, #e50914, #88131d);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65), 0 0 12px rgba(229, 9, 20, 0.3);
 }
 
 .posterInner {
@@ -293,6 +293,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.card:hover .cardTitle {
+  color: #ef4444;
 }
 
 .cardOrigin {
@@ -459,19 +464,20 @@
   height: 38px;
   padding: 0 20px;
   border-radius: 9999px;
-  background: #22c55e;
+  background: #e50914;
   color: #ffffff;
   font-size: 13.5px;
   font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 6px 20px rgba(34, 197, 94, 0.35);
-  transition: background-color 0.2s ease, transform 0.15s ease;
+  box-shadow: 0 6px 20px rgba(229, 9, 20, 0.38);
+  transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
   white-space: nowrap;
 }
 
 .watchNowBtn:hover {
-  background: #16a34a;
+  background: #ff1a25;
   color: #ffffff;
+  box-shadow: 0 8px 24px rgba(229, 9, 20, 0.55);
   transform: translateY(-1px);
 }
 

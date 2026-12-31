@@ -581,10 +581,9 @@ const MovieCardVertical: React.FC<MovieCardVerticalProps> = ({
                 onPlayTrailer(movie);
               }
             }}
-            aria-label={`Xem trailer ${movieName}`}
-            title={`Xem trailer ${movieName}`}
+            aria-label={`Phát phim ${movieName}`}
           >
-            <FaPlay style={{ marginLeft: '2px', fontSize: '1rem' }} aria-hidden="true" />
+            <FaPlay style={{ fontSize: '1rem', transform: 'translateX(1px)', display: 'block' }} aria-hidden="true" />
           </button>
         </div>
       </div>

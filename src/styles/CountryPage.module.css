@@ -572,7 +572,9 @@
 }
 
 .playIcon {
-  margin-left: 3px;
+  display: block;
+  margin-left: 0;
+  transform: translateX(1px);
   font-size: 1.15rem;
   transition: transform 0.2s ease;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));

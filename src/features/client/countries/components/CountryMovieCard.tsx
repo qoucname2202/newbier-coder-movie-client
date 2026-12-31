@@ -244,14 +244,13 @@ export const CountryMovieCard: React.FC<CountryMovieCardProps> = ({ movie, onPla
           </div>
         )}
 
-        {/* Cinema Play Icon on Hover & Interactive Trailer Button (No extra text label) */}
+        {/* Cinema Play Icon on Hover (No extra text label) */}
         <div className={styles.playOverlay}>
           <button
             type="button"
             className={styles.trailerPlayActionBtn}
             onClick={handleTrailerClick}
-            aria-label={`Xem trailer phim ${titleVi}`}
-            title={`Xem trailer ${titleVi}`}
+            aria-label={`Phát phim ${titleVi}`}
           >
             <div className={styles.playCircle}>
               <FaPlay className={styles.playIcon} aria-hidden="true" />

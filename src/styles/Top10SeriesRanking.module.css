@@ -10,7 +10,7 @@
    ========================================================================== */
 .section {
   position: relative;
-  background: #171a22;
+  background: transparent;
   padding: 26px 0 28px;
   overflow: hidden;
 
@@ -47,8 +47,8 @@
    * with them, so the outline follows every slanted and rounded edge instead
    * of a rectangular CSS border.
    */
-  --tp-stroke-odd: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cpath d='M%200.00%2011.00%20Q%200.00%200.00%2010.95%201.07%20L%20189.05%2018.43%20Q%20200.00%2019.50%20200.00%2030.50%20L%20200.00%20289.00%20Q%20200.00%20300.00%20189.00%20300.00%20L%2011.00%20300.00%20Q%200.00%20300.00%200.00%20289.00%20L%200.00%2011.00%20Z' fill='none' stroke='%23E8C46A' stroke-width='3'/%3E%3C/svg%3E");
-  --tp-stroke-even: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cpath d='M%200.00%2030.50%20Q%200.00%2019.50%2010.95%2018.43%20L%20189.05%201.07%20Q%20200.00%200.00%20200.00%2011.00%20L%20200.00%20289.00%20Q%20200.00%20300.00%20189.00%20300.00%20L%2011.00%20300.00%20Q%200.00%20300.00%200.00%20289.00%20L%200.00%2030.50%20Z' fill='none' stroke='%23E8C46A' stroke-width='3'/%3E%3C/svg%3E");
+  --tp-stroke-odd: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cpath d='M%200.00%2011.00%20Q%200.00%200.00%2010.95%201.07%20L%20189.05%2018.43%20Q%20200.00%2019.50%20200.00%2030.50%20L%20200.00%20289.00%20Q%20200.00%20300.00%20189.00%20300.00%20L%2011.00%20300.00%20Q%200.00%20300.00%200.00%20289.00%20L%200.00%2011.00%20Z' fill='none' stroke='%23e50914' stroke-width='3'/%3E%3C/svg%3E");
+  --tp-stroke-even: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300' preserveAspectRatio='none'%3E%3Cpath d='M%200.00%2030.50%20Q%200.00%2019.50%2010.95%2018.43%20L%20189.05%201.07%20Q%20200.00%200.00%20200.00%2011.00%20L%20200.00%20289.00%20Q%20200.00%20300.00%20189.00%20300.00%20L%2011.00%20300.00%20Q%200.00%20300.00%200.00%20289.00%20L%200.00%2030.50%20Z' fill='none' stroke='%23e50914' stroke-width='3'/%3E%3C/svg%3E");
 }
 
 .inner {
@@ -114,8 +114,8 @@
 
 .viewAll:hover {
   color: #ffffff;
-  background: rgba(255, 225, 139, 0.14);
-  border-color: rgba(255, 225, 139, 0.4);
+  background: rgba(229, 9, 20, 0.16);
+  border-color: rgba(229, 9, 20, 0.5);
 }
 
 .viewAllArrow {
@@ -198,6 +198,12 @@
   );
   scroll-snap-align: start;
   min-width: 0;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.card:hover {
+  transform: translateY(-6px);
 }
 
 /*
@@ -285,6 +291,11 @@
   user-select: none;
   -webkit-user-select: none;
   pointer-events: none;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+}
+
+.card:hover .poster {
+  transform: scale(1.04);
 }
 
 /* Keyboard focus keeps the flat, lifted state; the mouse hover is disabled. */
@@ -331,8 +342,8 @@
   background-size: 100% 100%;
   background-repeat: no-repeat;
   opacity: 0;
-  transition: opacity 0.15s ease;
-  filter: drop-shadow(0 0 6px rgba(232, 196, 106, 0.45));
+  transition: opacity 0.25s ease;
+  filter: drop-shadow(0 0 8px rgba(229, 9, 20, 0.45));
 }
 
 .card:nth-child(even) .posterStage::after {
@@ -396,6 +407,11 @@
   user-select: none;
   -webkit-user-select: none;
   pointer-events: none;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+}
+
+.card:hover .poster {
+  transform: scale(1.04);
 }
 
 /* ==========================================================================
@@ -521,7 +537,7 @@
 }
 
 .card:hover .title {
-  color: #ffe18b;
+  color: #ef4444;
 }
 .originalTitle {
   display: block;
@@ -640,7 +656,7 @@
    * The width is computed by the component (1.8-1.9x the poster width, at
    * most 540px, clamped to the viewport) and passed through this variable.
    */
-  width: var(--preview-width, 530px);
+  width: var(--preview-width, 430px);
   display: flex;
   flex-direction: column;
   border-radius: 17px;
@@ -649,20 +665,20 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.4);
   opacity: 0;
-  transform: scale(0.96);
+  transform: translateY(8px) scale(0.96);
   transform-origin: top center;
-  animation: previewIn 0.29s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: previewIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: opacity, transform;
 }
 
 @keyframes previewIn {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: translateY(8px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -768,8 +784,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* 16px of internal padding on every side (the spec asks 12-16px). */
-  padding: 16px;
+  padding: 12px 14px 14px;
   position: relative;
   z-index: 1;
   background: #12151d;

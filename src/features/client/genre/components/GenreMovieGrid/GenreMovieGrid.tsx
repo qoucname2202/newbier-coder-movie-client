@@ -126,7 +126,7 @@ const GenreMovieGrid: React.FC<GenreMovieGridProps> = ({
 
                 <div className={styles.hoverPlayOverlay} aria-hidden="true">
                   <div className={styles.playCircle}>
-                    <FaPlay size={16} style={{ marginLeft: '2px' }} />
+                    <FaPlay size={16} style={{ transform: 'translateX(1px)', display: 'block' }} />
                   </div>
                 </div>
               </div>

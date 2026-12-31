@@ -72,62 +72,43 @@ const MAX_ENTRIES = 300;
 /** The whole cache is shaped as { any_lookup_key: snapshot }. */
 type CacheShape = Record<string, MovieSnapshot>;
 
+/** In-memory cache only (never persisted to localStorage to avoid exposing API payloads in DevTools). */
+const memorySnapshotCache = new Map<string, MovieSnapshot>();
+
 /**
- * Reads the entire cache from localStorage.
- *
- * Expired entries are dropped while reading. An empty object is returned when
- * the code runs on the server (no `window`), when nothing is stored yet, when
- * the stored JSON is broken, or when localStorage is blocked.
+ * Reads all valid snapshots from in-memory cache, dropping expired entries.
  *
  * @returns Every valid snapshot, keyed by its lookup key.
  */
 const readAll = (): CacheShape => {
-  // Next.js renders on the server during SSR, where localStorage does not exist.
   if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object') return {};
-
-    const now = Date.now();
-    const clean: CacheShape = {};
-    for (const [key, value] of Object.entries(parsed as CacheShape)) {
-      if (!value || typeof value !== 'object') continue;
-      // Skip stale entries so the cache does not keep growing forever.
-      if (typeof value.savedAt === 'number' && now - value.savedAt > TTL_MS) continue;
-      clean[key] = value;
+  const now = Date.now();
+  const clean: CacheShape = {};
+  for (const [key, value] of memorySnapshotCache.entries()) {
+    if (typeof value.savedAt === 'number' && now - value.savedAt > TTL_MS) {
+      memorySnapshotCache.delete(key);
+      continue;
     }
-    return clean;
-  } catch {
-    // Broken JSON or disabled storage: treat the cache as empty.
-    return {};
+    clean[key] = value;
   }
+  return clean;
 };
 
 /**
- * Writes the cache to localStorage.
+ * Writes snapshots into the bounded in-memory cache without touching Web Storage.
  *
- * When the entry count exceeds MAX_ENTRIES, only the newest entries are kept
- * and the oldest ones are dropped.
- *
- * @param cache - The complete cache to persist.
- * @returns Nothing. Storage failures are swallowed on purpose.
+ * @param cache - The complete cache to store in memory.
  */
 const writeAll = (cache: CacheShape): void => {
   if (typeof window === 'undefined') return;
-  try {
-    const entries = Object.entries(cache);
-    let trimmed = cache;
-    if (entries.length > MAX_ENTRIES) {
-      // Sort by savedAt descending, so the newest entry comes first.
-      const sorted = entries.sort((a, b) => (b[1].savedAt || 0) - (a[1].savedAt || 0));
-      trimmed = Object.fromEntries(sorted.slice(0, MAX_ENTRIES));
-    }
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
-  } catch {
-    // Storage quota reached or private mode: skip the write. The cache is not
-    // on the critical path, so it must never block the main app flow.
+  const entries = Object.entries(cache);
+  const trimmed =
+    entries.length > MAX_ENTRIES
+      ? entries.sort((a, b) => (b[1].savedAt || 0) - (a[1].savedAt || 0)).slice(0, MAX_ENTRIES)
+      : entries;
+  memorySnapshotCache.clear();
+  for (const [k, v] of trimmed) {
+    memorySnapshotCache.set(k, v);
   }
 };
 
