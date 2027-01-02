@@ -286,18 +286,18 @@
   }
 }
 
-/* Large Desktop (>= 1200px): Exactly 6 items/row */
+/* Large Desktop (>= 1200px): 7 items/row, >= 1440px: 8 items/row */
 @media (min-width: 1200px) {
   .movieGrid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 14px;
   }
 }
 
-@media (min-width: 1600px) {
+@media (min-width: 1440px) {
   .movieGrid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 14px;
   }
 }
 
@@ -331,7 +331,7 @@
 .posterWrapper {
   position: relative;
   width: 100%;
-  aspect-ratio: 2 / 3;
+  height: 222px;
   overflow: hidden;
   background-color: #161b26;
 }
@@ -766,9 +766,9 @@
   }
 }
 
-/* Compact Card Body */
+/* Compact Card Body (total card height ~292px) */
 .cardBody {
-  padding: 9px 11px 10px;
+  padding: 7px 9px 8px;
   display: flex;
   flex-direction: column;
   flex-grow: 1;
@@ -952,7 +952,7 @@
 }
 
 .skeletonPoster {
-  aspect-ratio: 2 / 3;
+  height: 222px;
   width: 100%;
   background: linear-gradient(90deg, #1b212c 25%, #252d3c 50%, #1b212c 75%);
   background-size: 200% 100%;

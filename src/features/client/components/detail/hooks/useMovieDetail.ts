@@ -218,6 +218,7 @@ export interface UseMovieDetailReturn {
   commentsLoading: boolean;
   addComment: (content: string, parentId?: string | null) => Promise<boolean>;
   relatedMovies: NormalizedMovieDetail[];
+  relatedLoading: boolean;
   refetchMovie: () => Promise<void>;
 }
 
@@ -333,6 +334,7 @@ export const useMovieDetail = (slug: string | undefined | null): UseMovieDetailR
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState<boolean>(false);
   const [relatedMovies, setRelatedMovies] = useState<NormalizedMovieDetail[]>([]);
+  const [relatedLoading, setRelatedLoading] = useState<boolean>(false);
 
   // ---- The Zustand cache selectors ----
   // A selector is used for each action, so the component only re-renders
@@ -530,17 +532,23 @@ export const useMovieDetail = (slug: string | undefined | null): UseMovieDetailR
           }
           return;
         }
-        // Any other non-success `responseCode` (for example 00000500 for a
-        // server error, or 00000404) means the request did not really
-        // produce a movie. A generic error is treated as temporary and an
-        // unknown id is treated as a missing movie.
-        if (!responseCode.startsWith('00000')) {
+        // Success code is strictly '000000'; any other code (e.g. '00000500',
+        // '00000404') must be treated as an error instead of falling through.
+        if (responseCode !== '000000') {
           if (isMountedRef.current) {
             setMovie(null);
             setError(responseCode === '00000404' ? 'not-found' : 'request-error');
           }
           return;
         }
+      }
+
+      if (json.responseData === null) {
+        if (isMountedRef.current) {
+          setMovie(null);
+          setError('request-error');
+        }
+        return;
       }
 
       const raw = (json.responseData as RawMovie | undefined)
@@ -614,9 +622,14 @@ export const useMovieDetail = (slug: string | undefined | null): UseMovieDetailR
       const normalized = cached
         .map((m, idx) => normalizeMovieDetail(m as unknown as RawMovie, m.slug || `rel-${idx}`))
         .filter((m): m is NormalizedMovieDetail => m !== null);
-      if (isMountedRef.current) setRelatedMovies(normalized);
+      if (isMountedRef.current) {
+        setRelatedMovies(normalized);
+        setRelatedLoading(false);
+      }
       return;
     }
+
+    if (isMountedRef.current) setRelatedLoading(true);
 
     const tryFetch = async (): Promise<Response> => {
       let authHeaders: Record<string, string> = { Accept: 'application/json' };
@@ -657,6 +670,8 @@ export const useMovieDetail = (slug: string | undefined | null): UseMovieDetailR
       // A network error leaves the list empty, the mock data is NOT
       // injected.
       if (isMountedRef.current) setRelatedMovies([]);
+    } finally {
+      if (isMountedRef.current) setRelatedLoading(false);
     }
   }, [slug, getCachedRelated, setCachedRelated]);
 
@@ -809,13 +824,19 @@ export const useMovieDetail = (slug: string | undefined | null): UseMovieDetailR
   // suppress the fetch of the new slug.
   useEffect(() => {
     fetchInFlightSlug.current = null;
-    if (slug) {
-      fetchMovie();
-      fetchRelated();
-      fetchComments();
-      setCurrentServerIndex(0);
-      setCurrentEpisodeIndex(0);
-    }
+    if (!slug) return;
+
+    void fetchMovie();
+    void fetchRelated();
+    setCurrentServerIndex(0);
+    setCurrentEpisodeIndex(0);
+
+    // Defer non-critical comments slightly so hero, episodes & recommendations paint first
+    const secondaryTimer = setTimeout(() => {
+      void fetchComments();
+    }, 120);
+
+    return () => clearTimeout(secondaryTimer);
   }, [slug, fetchMovie, fetchRelated, fetchComments]);
 
   // The active episode and server, derived from the current indexes.
@@ -839,6 +860,7 @@ export const useMovieDetail = (slug: string | undefined | null): UseMovieDetailR
     commentsLoading,
     addComment,
     relatedMovies,
+    relatedLoading,
     refetchMovie: fetchMovie
   };
 };

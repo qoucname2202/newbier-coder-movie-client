@@ -174,11 +174,11 @@ export function filterStateToQueryParams(filters: MovieFilterState): Record<stri
   }
 
   if (filters.country && filters.country !== 'Tất cả') {
-    params.country = toDatabaseSlug(filters.country);
+    params.countries = toDatabaseSlug(filters.country);
   }
 
   if (filters.categories && filters.categories.length > 0 && !filters.categories.includes('Tất cả')) {
-    params.category = filters.categories.map((c) => toDatabaseSlug(c)).join(',');
+    params.categories = filters.categories.map((c) => toDatabaseSlug(c)).join(',');
   }
 
   if (filters.version && filters.version !== 'Tất cả') {

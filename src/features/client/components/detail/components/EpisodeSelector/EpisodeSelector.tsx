@@ -30,6 +30,41 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
   const [activeGroupIndex, setActiveGroupIndex] = useState<number>(0);
 
   const total = episodes.length;
+  const maxSearchableEpisode = useMemo(() => {
+    return episodes.reduce((max, ep) => {
+      const parsed = parseInt(String(ep.name || '').replace(/\D/g, ''), 10);
+      return Number.isFinite(parsed) && parsed > max ? parsed : max;
+    }, total > 0 ? total : 1);
+  }, [episodes, total]);
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const digitsOnly = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
+    if (!digitsOnly) {
+      setSearchTerm('');
+      return;
+    }
+    if (Number(digitsOnly) <= maxSearchableEpisode) {
+      setSearchTerm(digitsOnly);
+    }
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const allowedControlKeys = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'];
+    if (allowedControlKeys.includes(e.key)) return;
+    if (!/^\d$/.test(e.key)) {
+      e.preventDefault();
+      return;
+    }
+    const input = e.currentTarget;
+    const selStart = input.selectionStart ?? searchTerm.length;
+    const selEnd = input.selectionEnd ?? searchTerm.length;
+    const nextRaw = searchTerm.slice(0, selStart) + e.key + searchTerm.slice(selEnd);
+    const nextClean = nextRaw.replace(/^0+/, '');
+    if (!nextClean || Number(nextClean) > maxSearchableEpisode) {
+      e.preventDefault();
+    }
+  };
 
   // Filter episodes if search term is provided
   const filteredEpisodes = useMemo((): EpisodeEntry[] => {
@@ -66,10 +101,14 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
         {total > 15 && (
           <input
             type="text"
+            inputMode="numeric"
+            maxLength={String(maxSearchableEpisode).length}
             className={styles.searchEpisodeInput}
-            placeholder="Tìm số tập..."
+            placeholder={`Tìm tập (1-${maxSearchableEpisode})...`}
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={handleSearchChange}
+            onKeyDown={handleSearchKeyDown}
+            aria-label={`Tìm số tập từ 1 đến ${maxSearchableEpisode}`}
           />
         )}
       </div>

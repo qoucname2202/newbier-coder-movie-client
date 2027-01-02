@@ -23,6 +23,7 @@ import { TrailerModal } from '@/features/movie-detail';
 import type { TrailerMovie } from '@/features/client/components/detail/components/TrailerModal';
 import movieService from '@/API/services/movieService';
 import BackToTop from '@/features/shared/components/UI/BackToTop';
+import EmptyMoviesState from '@/features/shared/components/UI/EmptyMoviesState';
 import styles from '@/styles/FormatPage.module.css';
 
 const VIRTUALIZE_THRESHOLD = 200;
@@ -46,16 +47,17 @@ export default function FormatPage() {
     sort,
     year,
     category,
-    changeSort,
-    changeYear,
-    changeCategory,
+    advancedFilter,
+    applyAdvancedFilter,
+    resetAdvancedFilter,
     loadMore,
     retry,
     retryLoadMore
   } = useFormatMovies({ slug, defaultLimit: 20 });
 
-  // Sync MovieFilter state with format hook
+  // Sync MovieFilter state with format hook or active advanced filter
   const filterValue: MovieFilterState = useMemo(() => {
+    if (advancedFilter) return advancedFilter;
     const sortLabel =
       sort === 'newest' ? 'Mới nhất'
         : sort === 'highest-rating' ? 'Điểm TMDB'
@@ -71,36 +73,46 @@ export default function FormatPage() {
       categories: category === 'all' ? ['Tất cả'] : [category],
       sort: sortLabel
     };
-  }, [slug, year, category, sort]);
+  }, [advancedFilter, slug, year, category, sort]);
 
   const handleFilterSubmit = useCallback(
     (next: MovieFilterState) => {
-      if (next.type === 'Phim bộ' && slug !== 'phim-bo') {
+      const isAllTab =
+        next.type === 'Tất cả' &&
+        next.format === 'Tất cả' &&
+        next.status === 'Tất cả' &&
+        (!next.categories?.length || next.categories[0] === 'Tất cả') &&
+        next.country === 'Tất cả' &&
+        next.year === 'Tất cả' &&
+        next.version === 'Tất cả' &&
+        next.sort === 'Mặc định';
+
+      if (isAllTab) {
+        void router.push('/search');
+        return;
+      }
+
+      const isPureFormatSwitch =
+        next.country === 'Tất cả' &&
+        next.version === 'Tất cả' &&
+        next.format === 'Tất cả' &&
+        next.status === 'Tất cả' &&
+        next.year === 'Tất cả' &&
+        (!next.categories?.length || next.categories[0] === 'Tất cả') &&
+        next.sort === 'Mặc định';
+
+      if (isPureFormatSwitch && next.type === 'Phim bộ' && slug !== 'phim-bo') {
         void router.push('/formats/phim-bo/movies');
         return;
       }
-      if (next.type === 'Phim lẻ' && slug !== 'phim-le') {
+      if (isPureFormatSwitch && next.type === 'Phim lẻ' && slug !== 'phim-le') {
         void router.push('/formats/phim-le/movies');
         return;
       }
 
-      const nextYear = next.year && next.year !== 'Tất cả' ? next.year : 'all';
-      if (nextYear !== year) changeYear(nextYear);
-
-      const nextCat =
-        next.categories?.length && next.categories[0] !== 'Tất cả' ? next.categories[0] : 'all';
-      if (nextCat !== category) changeCategory(nextCat);
-
-      const nextSort: FormatSortOption =
-        next.sort === 'Mới nhất' ? 'newest'
-          : next.sort === 'Điểm TMDB' ? 'highest-rating'
-          : next.sort === 'Năm (mới - cũ)' ? 'year-desc'
-          : next.sort === 'Năm (cũ - mới)' ? 'year-asc'
-          : next.sort === 'Cũ nhất' ? 'oldest'
-          : 'newest';
-      if (nextSort !== sort) changeSort(nextSort);
+      applyAdvancedFilter(next);
     },
-    [slug, year, category, sort, router, changeYear, changeCategory, changeSort]
+    [slug, router, applyAdvancedFilter]
   );
 
   // IntersectionObserver infinite scroll (rootMargin 600px, no scroll listener)
@@ -205,11 +217,7 @@ export default function FormatPage() {
           <MovieFilter
             value={filterValue}
             onSubmit={handleFilterSubmit}
-            onReset={() => {
-              changeYear('all');
-              changeCategory('all');
-              changeSort('newest');
-            }}
+            onReset={resetAdvancedFilter}
             showTitleHeader={false}
           />
 
@@ -228,17 +236,11 @@ export default function FormatPage() {
           )}
 
           {!isLoading && !error && movies.length === 0 && (
-            <div className={styles.stateContainer}>
-              <FaFilm className={styles.stateIcon} style={{ color: '#64748b' }} aria-hidden="true" />
-              <h2 className={styles.stateTitle}>Không có phim nào</h2>
-              <p className={styles.stateDesc}>
-                Hiện tại chưa có phim nào phù hợp với bộ lọc đã chọn.
-              </p>
-              <Link href="/" className={styles.actionBtn}>
-                <FaHome aria-hidden="true" />
-                <span>Về trang chủ</span>
-              </Link>
-            </div>
+            <EmptyMoviesState
+              title="Không tìm thấy phim"
+              description="Hiện tại chưa có phim nào phù hợp với bộ lọc đã chọn. Bạn có thể đặt lại bộ lọc để xem thêm."
+              onResetFilters={advancedFilter ? resetAdvancedFilter : undefined}
+            />
           )}
 
           {!isLoading && !error && visibleMovies.length > 0 && (

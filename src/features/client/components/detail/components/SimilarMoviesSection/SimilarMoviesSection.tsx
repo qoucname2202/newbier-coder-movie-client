@@ -43,21 +43,32 @@ export interface SimilarMovieItem {
 
 export interface SimilarMoviesSectionProps {
   movies?: SimilarMovieItem[];
+  loading?: boolean;
   currentMovieName?: string;
   currentMovieCategory?: string;
   currentMovieSlug?: string;
   onPlayTrailer?: (movie: SimilarMovieItem) => void;
 }
 
+const optimizePosterUrl = (url: string): string => {
+  if (!url) return LOCAL_DEFAULT_POSTER;
+  if (url.includes('image.tmdb.org/t/p/original/')) {
+    return url.replace('/t/p/original/', '/t/p/w342/');
+  }
+  return url;
+};
+
 export const SimilarMoviesSection: React.FC<SimilarMoviesSectionProps> = ({
   movies = [],
+  loading: externalLoading = false,
   currentMovieName = 'bộ phim này',
   currentMovieCategory = '',
   currentMovieSlug = '',
   onPlayTrailer
 }) => {
   const [internalMovies, setInternalMovies] = useState<SimilarMovieItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [internalLoading, setInternalLoading] = useState<boolean>(false);
+  const loading = externalLoading || internalLoading;
   const [activeTab, setActiveTab] = useState<'all' | 'series' | 'single' | 'topRated'>('all');
   const [currentPage, setCurrentPage] = useState<number>(0);
   const [itemsPerPage, setItemsPerPage] = useState<number>(4);
@@ -83,26 +94,33 @@ export const SimilarMoviesSection: React.FC<SimilarMoviesSectionProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Fetch similar movies fallback if movies prop is empty
+  // Fetch similar movies fallback only after external fetch finishes empty,
+  // running category + trending requests in parallel instead of sequentially.
   useEffect(() => {
     if (Array.isArray(movies) && movies.length > 0) {
       setInternalMovies(movies);
+      setInternalLoading(false);
+      return;
+    }
+
+    if (externalLoading) {
       return;
     }
 
     let isMounted = true;
     const fetchFallback = async (): Promise<void> => {
-      setLoading(true);
+      setInternalLoading(true);
       try {
-        let fetched: unknown[] = [];
-        if (currentMovieCategory) {
-          fetched = await movieService.getMoviesByCategory(currentMovieCategory, 16);
-        }
+        const [catRes, trendingRes] = await Promise.all([
+          currentMovieCategory
+            ? movieService.getMoviesByCategory(currentMovieCategory, 16).catch(() => [])
+            : Promise.resolve([]),
+          movieService.getTrendingMovies().catch(() => [])
+        ]);
+
+        let fetched: unknown[] = Array.isArray(catRes) && catRes.length > 0 ? catRes : trendingRes;
         if (!fetched || fetched.length === 0) {
-          fetched = await movieService.getTrendingMovies();
-        }
-        if (!fetched || fetched.length === 0) {
-          fetched = await movieService.getTopRatedMovies();
+          fetched = await movieService.getTopRatedMovies().catch(() => []);
         }
 
         if (isMounted && Array.isArray(fetched) && fetched.length > 0) {
@@ -114,15 +132,15 @@ export const SimilarMoviesSection: React.FC<SimilarMoviesSectionProps> = ({
       } catch {
         // Safe fallback
       } finally {
-        if (isMounted) setLoading(false);
+        if (isMounted) setInternalLoading(false);
       }
     };
 
-    fetchFallback();
+    void fetchFallback();
     return () => {
       isMounted = false;
     };
-  }, [movies, currentMovieCategory, currentMovieSlug]);
+  }, [movies, externalLoading, currentMovieCategory, currentMovieSlug]);
 
   // Filter movies by active tab
   const displayedMovies = useMemo((): SimilarMovieItem[] => {
@@ -302,10 +320,12 @@ export const SimilarMoviesSection: React.FC<SimilarMoviesSectionProps> = ({
             {displayedMovies.map((movie, index) => {
               const movieSlug = movie.slug || (movie._id as string) || (movie.id as string) || '';
               const movieName = movie.name || 'Phim Đề Xuất';
-              const posterSrc = pickImageSrc(
-                movie as unknown as Record<string, unknown>,
-                POSTER_FIELDS,
-                LOCAL_DEFAULT_POSTER
+              const posterSrc = optimizePosterUrl(
+                pickImageSrc(
+                  movie as unknown as Record<string, unknown>,
+                  POSTER_FIELDS,
+                  LOCAL_DEFAULT_POSTER
+                )
               );
               const episodeText = formatEpisodeProgress(movie as unknown as RecommendedMovie);
 

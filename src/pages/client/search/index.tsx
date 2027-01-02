@@ -11,6 +11,7 @@ import { useRouter } from 'next/router';
 import { FaRedoAlt, FaFilm } from 'react-icons/fa';
 import movieService, { type RawMovie } from '@/API/services/movieService';
 import BackToTop from '@/features/shared/components/UI/BackToTop';
+import EmptyMoviesState from '@/features/shared/components/UI/EmptyMoviesState';
 import MovieFilter, {
   INITIAL_MOVIE_FILTER_STATE,
   MovieFilterState,
@@ -179,7 +180,8 @@ export default function SearchPage() {
         let hits: RawMovie[] = response?.hits || [];
         let resolvedTotal = response?.total || 0;
 
-        if (hits.length === 0 && !searchQuery.trim() && targetPage === 1) {
+        const hasActiveFilters = Object.keys(searchFilters).length > 0;
+        if (hits.length === 0 && !searchQuery.trim() && !hasActiveFilters && targetPage === 1) {
           const fallbackRes = await movieService.getNewestMovies(targetPage, SEARCH_PAGE_LIMIT);
           if (controller.signal.aborted || seq !== searchSeqRef.current) return;
           if (fallbackRes?.items && fallbackRes.items.length > 0) {
@@ -358,28 +360,18 @@ export default function SearchPage() {
             )}
 
             {!loading && !error && movies.length === 0 && (
-              <div className="text-center py-5 my-3" role="status" aria-live="polite">
-                <FaFilm className="mb-2 text-secondary opacity-50" style={{ fontSize: '2.4rem' }} aria-hidden="true" />
-                <div className="fw-semibold text-white mb-1" style={{ fontSize: '1.05rem' }}>
-                  {query.trim()
-                    ? `Không có phim nào phù hợp với từ khóa "${query.trim()}"`
-                    : 'Không có phim nào phù hợp với tiêu chí'}
-                </div>
-                <p className="text-secondary small mb-3">
-                  Vui lòng thử tiêu chí khác hoặc đặt lại bộ lọc để xem toàn bộ danh sách phim.
-                </p>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary px-3"
-                  onClick={() => {
-                    setFilterState(INITIAL_MOVIE_FILTER_STATE);
-                    setPage(1);
-                    void fetchMovies(query, INITIAL_MOVIE_FILTER_STATE, 1, false, true);
-                  }}
-                >
-                  Đặt lại bộ lọc
-                </button>
-              </div>
+              <EmptyMoviesState
+                title={
+                  query.trim()
+                    ? `Không tìm thấy phim nào cho "${query.trim()}"`
+                    : 'Không tìm thấy phim'
+                }
+                onResetFilters={() => {
+                  setFilterState(INITIAL_MOVIE_FILTER_STATE);
+                  setPage(1);
+                  void fetchMovies(query, INITIAL_MOVIE_FILTER_STATE, 1, false, true);
+                }}
+              />
             )}
 
             {visibleMovies.length > 0 && (
@@ -450,7 +442,7 @@ export default function SearchPage() {
           width: 100%;
           max-width: 1680px;
           margin: 0 auto;
-          padding: 86px 24px 56px;
+          padding: 16px 24px 48px;
         }
         .browse-movie-grid {
           display: grid;
@@ -460,24 +452,30 @@ export default function SearchPage() {
         @media (min-width: 640px) {
           .browse-movie-grid {
             grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 14px;
+            gap: 12px;
           }
         }
         @media (min-width: 992px) {
           .browse-movie-grid {
             grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 16px;
+            gap: 14px;
           }
         }
         @media (min-width: 1200px) {
           .browse-movie-grid {
-            grid-template-columns: repeat(6, minmax(0, 1fr));
-            gap: 18px;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 14px;
+          }
+        }
+        @media (min-width: 1440px) {
+          .browse-movie-grid {
+            grid-template-columns: repeat(8, minmax(0, 1fr));
+            gap: 14px;
           }
         }
         @media (max-width: 639px) {
           .browse-wide-container {
-            padding: 76px 12px 40px;
+            padding: 12px 12px 36px;
           }
         }
       `}</style>
