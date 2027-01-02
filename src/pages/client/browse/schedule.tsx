@@ -64,7 +64,6 @@ export default function ReleaseSchedulePage() {
             <FaCalendarAlt /> LỊCH PHÁT SÓNG
           </div>
           <h1 className="h3 text-white fw-bold text-uppercase m-0">Lịch Chiếu Phim Trong Tuần</h1>
-          <p className="text-secondary small mt-1">Cập nhật tập mới nhất theo khung giờ mỗi ngày</p>
         </div>
 
         {/* Days of Week Tab Bar */}

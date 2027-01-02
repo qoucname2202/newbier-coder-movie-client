@@ -674,4 +674,6 @@
   text-align: center;
   color: #8b949e;
   font-size: 0.88rem;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }

@@ -158,6 +158,46 @@ export const EpisodeDirectory: React.FC<EpisodeDirectoryProps> = ({
   const maxExpected = totalEpisodesExpected || (totalEpisodes > 0 ? totalEpisodes : 16);
   const progressPercent = Math.min(100, Math.round((totalEpisodes / maxExpected) * 100));
 
+  const maxSearchableEpisode = rawEpisodes.reduce((max, ep) => {
+    const parsed = parseInt(String(ep.name || '').replace(/\D/g, ''), 10);
+    return Number.isFinite(parsed) && parsed > max ? parsed : max;
+  }, totalEpisodes > 0 ? totalEpisodes : 1);
+
+  const maxDigits = String(maxSearchableEpisode).length;
+
+  const handleEpisodeSearchChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const digitsOnly = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
+    if (!digitsOnly) {
+      setSearchTerm('');
+      return;
+    }
+    const num = Number(digitsOnly);
+    if (num <= maxSearchableEpisode) {
+      setSearchTerm(digitsOnly);
+    }
+  };
+
+  const handleEpisodeSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const allowedControlKeys = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', 'Enter'];
+    if (allowedControlKeys.includes(e.key)) return;
+
+    if (!/^\d$/.test(e.key)) {
+      e.preventDefault();
+      return;
+    }
+
+    const input = e.currentTarget;
+    const selStart = input.selectionStart ?? searchTerm.length;
+    const selEnd = input.selectionEnd ?? searchTerm.length;
+    const nextRaw = searchTerm.slice(0, selStart) + e.key + searchTerm.slice(selEnd);
+    const nextClean = nextRaw.replace(/^0+/, '');
+
+    if (!nextClean || Number(nextClean) > maxSearchableEpisode) {
+      e.preventDefault();
+    }
+  };
+
   const resumeHref = savedProgress?.epSlug
     ? `/movie/${movieSlug}/watch?ep=${encodeURIComponent(savedProgress.epSlug)}&server=${savedProgress.serverIndex || 0}`
     : `/movie/${movieSlug}/watch`;
@@ -288,16 +328,19 @@ export const EpisodeDirectory: React.FC<EpisodeDirectoryProps> = ({
             <span>{isDescOrder ? 'Mới nhất' : 'Từ tập 1'}</span>
           </button>
 
-          {/* Instant Episode Search Input */}
+          {/* Instant Episode Search Input (bounded to 1..maxSearchableEpisode) */}
           <div className={styles.searchWrapper}>
             <i className={`fas fa-search ${styles.searchIcon}`} />
             <input
               type="text"
+              inputMode="numeric"
+              maxLength={maxDigits}
               className={styles.searchInput}
-              placeholder="Tìm số tập..."
+              placeholder={`Tìm tập (1-${maxSearchableEpisode})...`}
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              aria-label="Tìm kiếm số tập"
+              onChange={handleEpisodeSearchChange}
+              onKeyDown={handleEpisodeSearchKeyDown}
+              aria-label={`Tìm kiếm số tập từ 1 đến ${maxSearchableEpisode}`}
             />
             {searchTerm && (
               <button

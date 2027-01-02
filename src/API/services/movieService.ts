@@ -595,9 +595,37 @@ const movieService = {
    * @param signal - Optional AbortSignal to cancel in-flight requests.
    * @returns The hits of the search, plus total, maxScore, and pagination metadata.
    */
+  /**
+   * Searches movies via `/movies/search` with pagination and advanced filters.
+   *
+   * Supports both keyword search (`q`) and advanced filter params (`countries`,
+   * `category`, `year`, `type`, `status`, `chieuRap`, `lang`, `sort`), and
+   * normalizes both `responseData.pagination` and flat response shapes.
+   *
+   * @param query - Optional text typed by the user.
+   * @param filters - Optional advanced search filters.
+   * @param page - 1-based page number.
+   * @param limit - Number of results per page (default 20).
+   * @param signal - Optional AbortSignal to cancel in-flight requests.
+   * @returns Normalized hits and pagination metadata.
+   */
   searchMovies: async (
     query: string,
-    filters: { category?: string; country?: string; year?: string; type?: string; duration?: string } = {},
+    filters: {
+      category?: string;
+      categories?: string;
+      country?: string;
+      countries?: string;
+      year?: string;
+      type?: string;
+      status?: string;
+      chieuRap?: string | boolean;
+      lang?: string;
+      sort?: string;
+      duration?: string;
+      search_description?: string;
+      search_all_fields?: string;
+    } = {},
     page = 1,
     limit = 20,
     signal?: AbortSignal
@@ -612,20 +640,43 @@ const movieService = {
     hasPrevious: boolean;
   }> => {
     const params = new URLSearchParams();
-    if (query) params.append('q', query);
-    params.append('page', String(page));
-    params.append('limit', String(limit));
-    if (filters.category) params.append('category', filters.category);
-    if (filters.country) params.append('country', filters.country);
+    const trimmedQuery = (query || '').trim();
+    if (trimmedQuery) {
+      params.append('q', trimmedQuery);
+      params.append('search_description', filters.search_description || 'true');
+      params.append('search_all_fields', filters.search_all_fields || 'true');
+    }
+
+    const countriesParam = filters.countries || filters.country;
+    if (countriesParam) params.append('countries', countriesParam);
+
+    const categoryParam = filters.categories || filters.category;
+    if (categoryParam) params.append('categories', categoryParam);
+
     if (filters.year) params.append('year', filters.year);
     if (filters.type) params.append('type', filters.type);
+    if (filters.status) params.append('status', filters.status);
+    if (filters.chieuRap === true || filters.chieuRap === 'true') {
+      params.append('chieuRap', 'true');
+    }
+    if (filters.lang) params.append('lang', filters.lang);
+    if (filters.sort) params.append('sort', filters.sort);
     if (filters.duration) params.append('duration', filters.duration);
-    params.append('search_description', 'true');
-    params.append('search_all_fields', 'true');
+
+    params.append('page', String(page));
+    params.append('limit', String(limit));
+
+    interface SearchPagination {
+      page?: number;
+      limit?: number;
+      totalItems?: number;
+      totalPages?: number;
+    }
 
     interface SearchDataPayload {
       data?: RawMovie[];
       hits?: RawMovie[];
+      pagination?: SearchPagination;
       total?: number;
       page?: number;
       limit?: number;
@@ -635,8 +686,8 @@ const movieService = {
       maxScore?: number;
     }
 
-    // Backend v1: `/movies/search?q=...&page=1&limit=20` returns
-    // `{ responseStatus, responseData: { data, total, page, limit, totalPages, hasNext, hasPrevious } }`.
+    // Backend v1: `/movies/search?countries=han-quoc&year=2026&page=1&limit=20` returns
+    // `{ responseStatus, responseData: { data, pagination: { page, limit, totalItems, totalPages } } }`.
     const result = await safeFetchJson<EnvelopeResponse<SearchDataPayload> & SearchDataPayload>(
       apiPath(`moviesSearch`) + `?${params.toString()}`,
       { signal },
@@ -649,16 +700,43 @@ const movieService = {
       result ||
       {};
 
+    const pag = payload.pagination;
     const fallbackList = payload.hits || result?.hits || [];
     const extracted = extractMovieList(result);
     const list = extracted.length > 0 ? extracted : (Array.isArray(fallbackList) ? fallbackList.map(withImageAliases) : []);
-    const total = typeof payload.total === 'number' ? payload.total : list.length;
-    const resolvedLimit = typeof payload.limit === 'number' && payload.limit > 0 ? payload.limit : limit;
-    const resolvedPage = typeof payload.page === 'number' && payload.page > 0 ? payload.page : page;
+
+    const total =
+      typeof pag?.totalItems === 'number'
+        ? pag.totalItems
+        : typeof payload.total === 'number'
+        ? payload.total
+        : list.length;
+
+    const resolvedLimit =
+      typeof pag?.limit === 'number' && pag.limit > 0
+        ? pag.limit
+        : typeof payload.limit === 'number' && payload.limit > 0
+        ? payload.limit
+        : limit;
+
+    const resolvedPage =
+      typeof pag?.page === 'number' && pag.page > 0
+        ? pag.page
+        : typeof payload.page === 'number' && payload.page > 0
+        ? payload.page
+        : page;
+
     const totalPages =
-      typeof payload.totalPages === 'number'
+      typeof pag?.totalPages === 'number'
+        ? pag.totalPages
+        : typeof payload.totalPages === 'number'
         ? payload.totalPages
         : Math.ceil(total / resolvedLimit);
+
+    const hasNext =
+      typeof payload.hasNext === 'boolean' ? payload.hasNext : resolvedPage < totalPages;
+    const hasPrevious =
+      typeof payload.hasPrevious === 'boolean' ? payload.hasPrevious : resolvedPage > 1;
 
     return {
       hits: Array.isArray(list) ? list : [],
@@ -667,8 +745,8 @@ const movieService = {
       page: resolvedPage,
       limit: resolvedLimit,
       totalPages,
-      hasNext: Boolean(payload.hasNext),
-      hasPrevious: Boolean(payload.hasPrevious)
+      hasNext,
+      hasPrevious
     };
   },
 

@@ -1,13 +1,15 @@
 /**
  * @file useFormatMovies.ts
  * @description Custom hook for managing movie format listings with Infinite Scroll,
- * deduplication by movie.id, AbortSignal cancellation, and in-memory list/scroll
- * restoration when returning from movie detail pages.
+ * advanced search integration (`/movies/search`), deduplication by movie.id,
+ * AbortSignal cancellation, and in-memory list/scroll restoration.
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { isSessionTerminated } from '@/auth/authToken';
+import movieService, { type RawMovie } from '@/API/services/movieService';
+import { filterStateToQueryParams, type MovieFilterState } from '@/components/Movie/MovieFilter';
 import { formatClientService } from '../services/formatClientService';
 import { resolveFormatDisplayName } from '../utils/formatHelpers';
 import type {
@@ -36,10 +38,13 @@ export interface UseFormatMoviesResult {
   sort: FormatSortOption;
   year: string;
   category: string;
+  advancedFilter: MovieFilterState | null;
   changePage: (newPage: number) => void;
   changeSort: (newSort: FormatSortOption) => void;
   changeYear: (newYear: string) => void;
   changeCategory: (newCategory: string) => void;
+  applyAdvancedFilter: (filters: MovieFilterState) => void;
+  resetAdvancedFilter: () => void;
   loadMore: () => void;
   retry: () => void;
   retryLoadMore: () => void;
@@ -63,6 +68,28 @@ const deduplicateById = (items: FormatMovieItem[]): FormatMovieItem[] => {
     seen.add(key);
     return true;
   });
+};
+
+const normalizeRawMovieToFormatItem = (m: RawMovie): FormatMovieItem => {
+  const parsedYear = Number(m.year);
+  return {
+    ...(m as Record<string, unknown>),
+    id: String(m.id || m._id || m.slug || ''),
+    slug: String(m.slug || m._id || m.id || ''),
+    name: String(m.name || m.title || 'Phim mới'),
+    originName: String(m.originName || m.origin_name || m.original_title || ''),
+    posterUrl: String(m.posterUrl || m.poster_url || m.thumbUrl || m.thumb_url || '/img/Phim.png'),
+    thumbUrl: String(m.thumbUrl || m.thumb_url || m.posterUrl || m.poster_url || '/img/Phim.png'),
+    year: Number.isFinite(parsedYear) && parsedYear > 0 ? parsedYear : null,
+    quality: typeof m.quality === 'string' ? m.quality : 'HD',
+    lang: typeof m.lang === 'string' ? m.lang : 'Vietsub',
+    type: m.type === 'series' ? 'series' : 'single',
+    duration: typeof m.time === 'string' ? m.time : '',
+    episodeCurrent:
+      typeof (m.episodeCurrent || m.episode_current) === 'string'
+        ? String(m.episodeCurrent || m.episode_current)
+        : ''
+  };
 };
 
 export function useFormatMovies({
@@ -90,13 +117,16 @@ export function useFormatMovies({
   const [sort, setSort] = useState<FormatSortOption>('newest');
   const [year, setYear] = useState<string>('all');
   const [category, setCategory] = useState<string>('all');
+  const [advancedFilter, setAdvancedFilter] = useState<MovieFilterState | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const loadMoreAbortRef = useRef<AbortController | null>(null);
   const isFetchingMoreRef = useRef<boolean>(false);
   const formatTitle = resolveFormatDisplayName(slug);
 
-  const cacheKey = `${slug}|${sort}|${year}|${category}|${limit}`;
+  const cacheKey = advancedFilter
+    ? `adv|${slug}|${JSON.stringify(filterStateToQueryParams(advancedFilter))}|${limit}`
+    : `${slug}|${sort}|${year}|${category}|${limit}`;
 
   // Sync from URL query params when router is ready
   useEffect(() => {
@@ -112,7 +142,8 @@ export function useFormatMovies({
     setSort(qSort);
     setYear(qYear);
     setCategory(qCategory);
-  }, [router.isReady, router.query.limit, router.query.sort, router.query.year, router.query.category, defaultLimit]);
+    setAdvancedFilter(null);
+  }, [router.isReady, router.query.limit, router.query.sort, router.query.year, router.query.category, slug, defaultLimit]);
 
   // Save scroll position on route change away from this page
   useEffect(() => {
@@ -127,6 +158,58 @@ export function useFormatMovies({
       router.events.off('routeChangeStart', saveScroll);
     };
   }, [cacheKey, router.events]);
+
+  const fetchFormatOrAdvancedPage = useCallback(
+    async (targetPage: number, signal: AbortSignal): Promise<{
+      data: FormatMovieItem[];
+      pagination: FormatPaginationInfo;
+    }> => {
+      if (advancedFilter) {
+        const searchParams = filterStateToQueryParams(advancedFilter);
+        const searchRes = await movieService.searchMovies(
+          '',
+          searchParams as Record<string, string | undefined>,
+          targetPage,
+          limit,
+          signal
+        );
+        const normalized = searchRes.hits.map(normalizeRawMovieToFormatItem);
+        return {
+          data: normalized,
+          pagination: {
+            currentPage: searchRes.page,
+            totalPages: Math.max(searchRes.totalPages, 1),
+            totalItems: searchRes.total,
+            limit: searchRes.limit,
+            hasNext: searchRes.hasNext,
+            hasPrevious: searchRes.hasPrevious
+          }
+        };
+      }
+
+      const queryParams: FormatQueryParams = {
+        slug,
+        page: targetPage,
+        limit,
+        sort,
+        year: year !== 'all' ? year : undefined,
+        category: category !== 'all' ? category : undefined
+      };
+      const result = await formatClientService.getMoviesByFormat(queryParams, signal);
+      return {
+        data: result.data,
+        pagination: {
+          currentPage: result.page,
+          totalPages: Math.max(result.totalPages, 1),
+          totalItems: result.total,
+          limit: result.limit,
+          hasNext: result.hasNext,
+          hasPrevious: result.hasPrevious
+        }
+      };
+    },
+    [advancedFilter, slug, limit, sort, year, category]
+  );
 
   // Initial page 1 load (with back-navigation restoration)
   const loadData = useCallback(async (forceRefresh = false) => {
@@ -163,36 +246,18 @@ export function useFormatMovies({
     setError(null);
     setLoadMoreError(null);
 
-    const queryParams: FormatQueryParams = {
-      slug,
-      page: 1,
-      limit,
-      sort,
-      year: year !== 'all' ? year : undefined,
-      category: category !== 'all' ? category : undefined
-    };
-
     try {
-      const result = await formatClientService.getMoviesByFormat(queryParams, controller.signal);
+      const result = await fetchFormatOrAdvancedPage(1, controller.signal);
       if (controller.signal.aborted) return;
 
       const deduped = deduplicateById(result.data);
-      const nextPagination: FormatPaginationInfo = {
-        currentPage: result.page,
-        totalPages: Math.max(result.totalPages, 1),
-        totalItems: result.total,
-        limit: result.limit,
-        hasNext: result.hasNext,
-        hasPrevious: result.hasPrevious
-      };
-
       setMovies(deduped);
-      setPagination(nextPagination);
+      setPagination(result.pagination);
       setPage(1);
 
       formatMemoryCache.set(cacheKey, {
         movies: deduped,
-        pagination: nextPagination,
+        pagination: result.pagination,
         page: 1,
         scrollY: 0
       });
@@ -206,7 +271,7 @@ export function useFormatMovies({
         setIsLoading(false);
       }
     }
-  }, [slug, limit, sort, year, category, cacheKey]);
+  }, [cacheKey, fetchFormatOrAdvancedPage]);
 
   useEffect(() => {
     if (!router.isReady || !slug) return;
@@ -234,34 +299,18 @@ export function useFormatMovies({
     loadMoreAbortRef.current = controller;
 
     const nextPage = page + 1;
-    const queryParams: FormatQueryParams = {
-      slug,
-      page: nextPage,
-      limit,
-      sort,
-      year: year !== 'all' ? year : undefined,
-      category: category !== 'all' ? category : undefined
-    };
 
     try {
-      const result = await formatClientService.getMoviesByFormat(queryParams, controller.signal);
+      const result = await fetchFormatOrAdvancedPage(nextPage, controller.signal);
       if (controller.signal.aborted) return;
 
       setMovies((prev) => {
         const merged = deduplicateById([...prev, ...result.data]);
-        const nextPagination: FormatPaginationInfo = {
-          currentPage: result.page,
-          totalPages: Math.max(result.totalPages, 1),
-          totalItems: result.total,
-          limit: result.limit,
-          hasNext: result.hasNext,
-          hasPrevious: result.hasPrevious
-        };
-        setPagination(nextPagination);
+        setPagination(result.pagination);
         setPage(nextPage);
         formatMemoryCache.set(cacheKey, {
           movies: merged,
-          pagination: nextPagination,
+          pagination: result.pagination,
           page: nextPage,
           scrollY: typeof window !== 'undefined' ? window.scrollY : 0
         });
@@ -277,7 +326,7 @@ export function useFormatMovies({
         setIsLoadingMore(false);
       }
     }
-  }, [isLoading, pagination.hasNext, page, slug, limit, sort, year, category, cacheKey]);
+  }, [isLoading, pagination.hasNext, page, fetchFormatOrAdvancedPage, cacheKey]);
 
   const updateQueryUrl = useCallback(
     (newParams: { page?: number; sort?: string; year?: string; category?: string }) => {
@@ -343,6 +392,19 @@ export function useFormatMovies({
     [category, updateQueryUrl]
   );
 
+  const applyAdvancedFilter = useCallback((filters: MovieFilterState) => {
+    setPage(1);
+    setAdvancedFilter(filters);
+  }, []);
+
+  const resetAdvancedFilter = useCallback(() => {
+    setPage(1);
+    setAdvancedFilter(null);
+    setYear('all');
+    setCategory('all');
+    setSort('newest');
+  }, []);
+
   const retry = useCallback(() => {
     void loadData(true);
   }, [loadData]);
@@ -366,10 +428,13 @@ export function useFormatMovies({
     sort,
     year,
     category,
+    advancedFilter,
     changePage,
     changeSort,
     changeYear,
     changeCategory,
+    applyAdvancedFilter,
+    resetAdvancedFilter,
     loadMore: () => { void loadMore(); },
     retry,
     retryLoadMore

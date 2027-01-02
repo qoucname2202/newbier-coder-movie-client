@@ -7,6 +7,7 @@
  */
 import React, { useState, useCallback, useEffect } from 'react';
 import Head from 'next/head';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { toast } from 'react-toastify';
 import {
@@ -14,13 +15,26 @@ import {
   EpisodeDirectory,
   InlineTrailerSection,
   CastCrewSection,
-  MovieCommentsSection,
-  TrendingSidebar,
-  SimilarMoviesSection,
-  TrailerModal,
   useMovieDetail,
   normalizeMovieDetail
 } from '@/features/movie-detail';
+
+const MovieCommentsSection = dynamic(
+  () => import('@/features/movie-detail').then((m) => m.MovieCommentsSection),
+  { ssr: false }
+);
+const TrendingSidebar = dynamic(
+  () => import('@/features/movie-detail').then((m) => m.TrendingSidebar),
+  { ssr: false }
+);
+const SimilarMoviesSection = dynamic(
+  () => import('@/features/movie-detail').then((m) => m.SimilarMoviesSection),
+  { ssr: false }
+);
+const TrailerModal = dynamic(
+  () => import('@/features/movie-detail').then((m) => m.TrailerModal),
+  { ssr: false }
+);
 import type { HeroHeaderMovie } from '@/features/client/components/detail/components/MovieHeroHeader/MovieHeroHeader';
 import type { CastCrewPerson } from '@/features/client/components/detail/components/CastCrewSection/CastCrewSection';
 import type { TrailerMovie } from '@/features/client/components/detail/components/TrailerModal';
@@ -48,6 +62,7 @@ export default function MovieDetailPage({ initialSlug }: MovieDetailPageProps) {
     commentsLoading,
     addComment,
     relatedMovies,
+    relatedLoading,
     refetchMovie
   } = useMovieDetail(isPreview ? null : slug);
 
@@ -282,6 +297,7 @@ export default function MovieDetailPage({ initialSlug }: MovieDetailPageProps) {
             {/* Similar Movies Recommendation Grid */}
             <SimilarMoviesSection
               movies={relatedMovies as never}
+              loading={relatedLoading}
               currentMovieName={typedMovie?.name}
               currentMovieSlug={slug}
               currentMovieCategory={
@@ -326,13 +342,4 @@ export default function MovieDetailPage({ initialSlug }: MovieDetailPageProps) {
       <BackToTop />
     </div>
   );
-}
-
-export async function getServerSideProps(context: { params: { slug?: string } }) {
-  const { slug } = context.params;
-  return {
-    props: {
-      initialSlug: slug || null
-    }
-  };
 }
