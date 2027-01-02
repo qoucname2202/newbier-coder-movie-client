@@ -105,13 +105,13 @@ const Footer: React.FC = () => {
         <div className={styles.footerGrid}>
           {/* Pillar 1: Brand & Cinema Experience */}
           <div className={styles.brandColumn}>
-            <Link href="/" className={styles.brandLink} aria-label="Trang chủ Phim Cinema">
+            <Link href="/" className={styles.brandLink} aria-label="Trang chủ Xóm Phim">
               <Image
-                src="/img/phimlogo-removebg-preview.png"
-                alt="Phim Cinema Logo"
+                src="/img/logo/xom-phim.png"
+                alt="Xóm Phim"
                 className={styles.brandLogo}
-                width={150}
-                height={48}
+                width={220}
+                height={64}
                 unoptimized
               />
             </Link>

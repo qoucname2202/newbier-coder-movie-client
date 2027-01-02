@@ -878,8 +878,8 @@ const Navbar: React.FC = () => {
 
           <Link href="/" className="navbar-brand d-flex align-items-center me-lg-4">
             <img
-              src="/img/phimlogo-removebg-preview.png"
-              alt="Logo"
+              src="/img/logo/xom-phim.png"
+              alt="Xóm Phim"
               className="navbar-logo"
             />
           </Link>
@@ -952,7 +952,7 @@ const Navbar: React.FC = () => {
           {/* Mobile Drawer Header */}
           <div className="d-lg-none mobile-drawer-header">
             <div className="d-flex align-items-center gap-2">
-              <img src="/img/phimlogo-removebg-preview.png" alt="Logo" className="drawer-logo" />
+              <img src="/img/logo/xom-phim.png" alt="Xóm Phim" className="drawer-logo" />
             </div>
             <button
               className="mobile-drawer-close-btn"
@@ -1486,15 +1486,17 @@ const Navbar: React.FC = () => {
         }
 
         .navbar-logo {
-          width: 120px;
-          height: auto;
-          max-height: 32px;
+          width: auto;
+          height: 42px;
+          max-width: 160px;
           object-fit: contain;
-          transition: transform 0.2s ease;
+          filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.55));
+          transition: transform 0.2s ease, filter 0.2s ease;
         }
 
         .navbar-logo:hover {
-          transform: scale(1.02);
+          transform: scale(1.03);
+          filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.7));
         }
 
         .navbar-nav {
@@ -2436,7 +2438,9 @@ const Navbar: React.FC = () => {
             width: 210px;
           }
           .navbar-logo {
-            width: 95px;
+            width: auto;
+            height: 36px;
+            max-width: 135px;
           }
         }
 
@@ -2492,10 +2496,11 @@ const Navbar: React.FC = () => {
           }
 
           .drawer-logo {
-            width: 105px;
-            height: auto;
-            max-height: 28px;
+            width: auto;
+            height: 38px;
+            max-width: 145px;
             object-fit: contain;
+            filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
           }
 
           .mobile-drawer-close-btn {
@@ -2754,7 +2759,9 @@ const Navbar: React.FC = () => {
             padding-top: env(safe-area-inset-top, 0px);
           }
           .navbar-logo {
-            width: 95px;
+            width: auto;
+            height: 36px;
+            max-width: 135px;
           }
           .mobile-search-box {
             height: 34px;
@@ -2776,8 +2783,10 @@ const Navbar: React.FC = () => {
             height: 50px;
           }
           .navbar-logo {
-            max-height: 26px;
-            width: 90px;
+            max-height: 32px;
+            height: 32px;
+            width: auto;
+            max-width: 120px;
           }
           .navbar-collapse {
             padding-top: 56px;

@@ -1,7 +1,7 @@
 /**
  * @file pages/auth/login.tsx
  */
-import { useState, useEffect, useRef, useCallback, ChangeEvent, FormEvent, MouseEvent } from 'react';
+import { useState, useEffect, useRef, useCallback, useSyncExternalStore, ChangeEvent, FormEvent, MouseEvent } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -22,9 +22,7 @@ import {
   FaEyeSlash,
   FaExclamationCircle,
   FaCheckCircle,
-  FaArrowLeft,
-  FaSpinner,
-  FaRedo
+  FaSpinner
 } from 'react-icons/fa';
 
 /**
@@ -36,7 +34,14 @@ import {
  */
 const SERVER_RETRY_DELAYS_MS = [3000, 6000, 12000, 20000, 30000];
 
+const emptySubscribe = (): (() => void) => () => {};
+
 const Login: NextPage & { getLayout?: (page: ReactElement) => ReactElement } = () => {
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const router = useRouter();
   const { login, isAuthenticated, loading: authLoading, user } = useAuth();
   const t = AUTH_CONFIG.login;
@@ -47,6 +52,7 @@ const Login: NextPage & { getLayout?: (page: ReactElement) => ReactElement } = (
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [socialLoading, setSocialLoading] = useState<string | null>(null);
+  const [isEmailEditable, setIsEmailEditable] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [message, setMessage] = useState<string>('');
   const [rememberMe, setRememberMe] = useState<boolean>(false);
@@ -401,85 +407,131 @@ const Login: NextPage & { getLayout?: (page: ReactElement) => ReactElement } = (
   // an existing session, or when we are about to redirect a logged-in user
   // away from this page. This prevents the Login form from flashing on
   // top of an already-authenticated session.
+  if (!isClient) {
+    return <div className={styles.pageShell} />;
+  }
+
   if (authLoading || (isAuthenticated && !!user)) {
     return (
-      <div className={styles.loginPage} suppressHydrationWarning>
+      <div className={styles.pageShell} suppressHydrationWarning>
         <Head>
-          <title>{t.meta.title}</title>
+          <title>Đăng nhập | xomphim</title>
           <meta name="description" content={t.meta.description} />
         </Head>
-        <div className={styles.formSide} suppressHydrationWarning>
-          <div className={styles.formContainer} suppressHydrationWarning>
-            <div className={styles.header} suppressHydrationWarning>
-              <h1 className={styles.title}>{t.header.title}</h1>
-              <p className={styles.subtitle}>Đang khôi phục phiên đăng nhập…</p>
+        <div
+          aria-hidden="true"
+          className={styles.bgImageLayer}
+          style={{ backgroundImage: 'url("/img/background/bg-more-movie.jpg")' }}
+        />
+        <div aria-hidden="true" className={styles.bgTintLayer} />
+        <div aria-hidden="true" className={styles.bgGradientLayer} />
+        <main className={styles.mainContainer}>
+          <div className={styles.authCard} suppressHydrationWarning>
+            <div className={styles.brandHeader}>
+              <h1 className={styles.brandTitle}>
+                xom<span className={styles.brandTitleAccent}>phim</span>
+              </h1>
+              <p className={styles.brandSubtitle}>Đang khôi phục phiên đăng nhập…</p>
             </div>
           </div>
-        </div>
+        </main>
       </div>
     );
   }
 
+  const canSubmit = Boolean(email.trim() && password) && !isLoading && !serverStarting;
+
   return (
-    <div className={styles.loginPage} suppressHydrationWarning>
+    <div className={styles.pageShell} suppressHydrationWarning>
       <Head>
-        <title>{t.meta.title}</title>
+        <title>Đăng nhập | xomphim</title>
         <meta name="description" content={t.meta.description} />
       </Head>
 
       <ToastContainer position="top-right" autoClose={4000} theme="dark" hideProgressBar={false} />
 
-      <div className={styles.formSide} suppressHydrationWarning>
-        <Link href="/" className={styles.backHome}>
-          <FaArrowLeft size={13} />
-          <span>{t.navigation.backHome}</span>
-        </Link>
+      {/* Background layers */}
+      <div
+        aria-hidden="true"
+        className={styles.bgImageLayer}
+        style={{ backgroundImage: 'url("/img/background/bg-more-movie.jpg")' }}
+      />
+      <div aria-hidden="true" className={styles.bgTintLayer} />
+      <div aria-hidden="true" className={styles.bgGradientLayer} />
+      <div aria-hidden="true" className={styles.bgGridLayer} />
+      <div aria-hidden="true" className={`${styles.ambientGlow} ${styles.ambientGlowRed}`} />
+      <div aria-hidden="true" className={`${styles.ambientGlow} ${styles.ambientGlowBlue}`} />
 
-        <div className={styles.formContainer} suppressHydrationWarning>
-          <div className={styles.header} suppressHydrationWarning>
-            <h1 className={styles.title}>{t.header.title}</h1>
-            <p className={styles.subtitle}>{t.header.subtitle}</p>
+      <main className={styles.mainContainer}>
+        <div className={styles.authCard}>
+          {/* Brand Header */}
+          <div className={styles.brandHeader}>
+            <Link href="/" className={styles.brandLink} aria-label="Xóm Phim">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/img/logo/xom-phim.png"
+                alt="Xóm Phim"
+                className={styles.brandLogoImg}
+              />
+            </Link>
+            <div className={styles.brandBadge}>
+              <span className={styles.brandBadgeDot} aria-hidden="true" />
+              <span>Rạp phim trực tuyến HD &amp; Vietsub</span>
+            </div>
+            <p className={styles.brandSubtitle}>
+              Cùng thưởng thức những bộ phim tuyệt vời nhất.
+            </p>
           </div>
 
-          <form className={styles.form} onSubmit={handleLogin} noValidate>
-            <div className={styles.inputGroup}>
-              <div className={`${styles.inputWrapper} ${fieldErrors.email ? styles.inputWrapperError : ''}`}>
-                <span className={styles.inputIcon}>
+          <form className={styles.form} onSubmit={handleLogin} autoComplete="off" noValidate>
+            {/* Email / Username */}
+            <div className={styles.fieldGroup}>
+              <label htmlFor="login-account" className={styles.fieldLabel}>
+                Tài khoản
+              </label>
+              <div className={`${styles.fieldBox} ${fieldErrors.email ? styles.fieldBoxError : ''}`}>
+                <span className={styles.fieldIcon} aria-hidden="true">
                   <FaRegEnvelope />
                 </span>
                 <input
                   type="text"
-                  name="email"
-                  id="login-email"
-                  className={styles.inputField}
-                  placeholder={t.placeholders.email}
+                  name="account_identifier"
+                  id="login-account"
+                  className={styles.inputControl}
+                  placeholder="Email hoặc Tên đăng nhập"
                   value={email}
                   onChange={handleEmailChange}
+                  onFocus={() => setIsEmailEditable(true)}
                   onBlur={handleEmailBlur}
+                  readOnly={!isEmailEditable}
                   disabled={isLoading || serverStarting}
-                  autoComplete="username email"
+                  autoComplete="off"
                   required
                 />
               </div>
               {fieldErrors.email && (
-                <div className={styles.fieldError} role="alert">
-                  <FaExclamationCircle size={12} />
+                <div className={styles.fieldErrorMsg} role="alert">
+                  <FaExclamationCircle size={12} aria-hidden="true" />
                   <span>{fieldErrors.email}</span>
                 </div>
               )}
             </div>
 
-            <div className={styles.inputGroup}>
-              <div className={`${styles.inputWrapper} ${fieldErrors.password ? styles.inputWrapperError : (error ? styles.inputError : '')}`}>
-                <span className={styles.inputIcon}>
+            {/* Password */}
+            <div className={styles.fieldGroup}>
+              <label htmlFor="login-password" className={styles.fieldLabel}>
+                Mật khẩu
+              </label>
+              <div className={`${styles.fieldBox} ${fieldErrors.password || error ? styles.fieldBoxError : ''}`}>
+                <span className={styles.fieldIcon} aria-hidden="true">
                   <FaLock />
                 </span>
                 <input
                   type={showPassword ? 'text' : 'password'}
                   name="password"
                   id="login-password"
-                  className={styles.inputField}
-                  placeholder={t.placeholders.password}
+                  className={styles.inputControl}
+                  placeholder="Mật khẩu"
                   value={password}
                   onChange={handlePasswordChange}
                   onBlur={handlePasswordBlur}
@@ -489,97 +541,95 @@ const Login: NextPage & { getLayout?: (page: ReactElement) => ReactElement } = (
                 />
                 <button
                   type="button"
-                  className={styles.eyeButton}
+                  className={styles.eyeBtn}
                   onClick={toggleShowPassword}
                   aria-label={showPassword ? t.accessibility.hidePassword : t.accessibility.showPassword}
                   title={showPassword ? t.accessibility.hidePassword : t.accessibility.showPassword}
-                  tabIndex={-1}
                 >
-                  {showPassword ? <FaEyeSlash /> : <FaEye />}
+                  {showPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
                 </button>
               </div>
               {fieldErrors.password && (
-                <div className={styles.fieldError} role="alert">
-                  <FaExclamationCircle size={12} />
+                <div className={styles.fieldErrorMsg} role="alert">
+                  <FaExclamationCircle size={12} aria-hidden="true" />
                   <span>{fieldErrors.password}</span>
                 </div>
               )}
             </div>
 
-            {error && (
-              <div className={styles.errorBox}>
-                <FaExclamationCircle size={14} />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {message && (
-              <div className={styles.successBox}>
-                <FaCheckCircle size={14} />
-                <span>{message}</span>
-              </div>
-            )}
-
-            <div className={styles.linksRow}>
-              <label className={styles.rememberRow} htmlFor="login-remember">
+            {/* Remember Me + Forgot Password */}
+            <div className={styles.metaRow}>
+              <label className={styles.rememberLabel} htmlFor="login-remember">
                 <input
                   type="checkbox"
                   id="login-remember"
+                  className={styles.rememberCheckbox}
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                   disabled={isLoading || serverStarting}
                   aria-label={t.remember.ariaLabel}
                 />
-                <span className={styles.rememberLabel}>{t.remember.label}</span>
+                <span>{t.remember.label}</span>
               </label>
 
-              <Link href="/auth/forgot-password" className={styles.forgotText}>
-                {t.links.forgotPassword}
+              <Link href="/auth/forgot-password" className={styles.forgotLink}>
+                Quên mật khẩu?
               </Link>
             </div>
 
-            <button
-              type="submit"
-              id="login-submit"
-              className={styles.submitButton}
-              disabled={isLoading || serverStarting}
-            >
-              {isLoading || serverStarting ? (
-                <span className={styles.btnLoadingContent}>
-                  <FaSpinner className={styles.spinner} size={14} />
-                  <span>Processing...</span>
-                </span>
-              ) : (
-                t.buttons.submit
-              )}
-            </button>
+            {error && (
+              <div className={styles.alertError} role="alert">
+                <FaExclamationCircle size={14} aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {message && (
+              <div className={styles.alertSuccess} role="status">
+                <FaCheckCircle size={14} aria-hidden="true" />
+                <span>{message}</span>
+              </div>
+            )}
+
+            {/* Submit Button */}
+            <div className={styles.submitWrap}>
+              <button
+                type="submit"
+                id="login-submit"
+                className={`${styles.submitBtn} ${!canSubmit ? styles.submitBtnMuted : ''}`}
+                disabled={isLoading || serverStarting}
+              >
+                <span aria-hidden="true" className={styles.submitShine} />
+                {isLoading || serverStarting ? (
+                  <span className={styles.btnLoadingContent}>
+                    <FaSpinner className={styles.spinner} size={14} aria-hidden="true" />
+                    <span>Đang xử lý...</span>
+                  </span>
+                ) : (
+                  <span>Đăng nhập ngay</span>
+                )}
+              </button>
+            </div>
           </form>
 
-          <div className={styles.signupPrompt}>
-            <span>Bạn chưa có tài khoản?</span>
-            <Link href="/auth/signup" className={styles.signupText}>
-              {t.links.signupNow}
-            </Link>
+          <div className={styles.cardFooterNote}>
+            <span className={styles.cardFooterLine} aria-hidden="true" />
+            <span>Đăng nhập an toàn • Trải nghiệm không giới hạn</span>
+            <span className={styles.cardFooterLine} aria-hidden="true" />
           </div>
 
-          {/* Social buttons preserved for future re-enable */}
+          {/* Preserved legacy social handlers */}
           <div style={{ display: 'none' }} aria-hidden>
-            <button type="button" onClick={handleGoogleSignIn}>Google</button>
+            <button type="button" onClick={() => void handleGoogleSignIn()} disabled={socialLoading === 'google'}>
+              Google
+            </button>
             <button type="button" onClick={handleGithubSignIn}>GitHub</button>
             <button type="button" onClick={handleLinkedinSignIn}>LinkedIn</button>
           </div>
         </div>
-      </div>
+      </main>
 
-      <div className={styles.imageSide}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={artworkSrc}
-          alt={AUTH_CONFIG.artwork?.altText || AUTH_CONFIG.artworkAlt}
-          className={styles.artworkImage}
-          onError={handleArtworkError}
-        />
-      </div>
+      <div className={styles.bottomSpacer} />
     </div>
   );
 };
