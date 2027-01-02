@@ -184,16 +184,34 @@ export async function getDashboardDataForISR(): Promise<DashboardSnapshot | null
       const hasLiveData = Array.isArray(latest) && latest.length > 0;
 
       if (hasLiveData) {
-        const latestArr = latest as unknown[];
-        const trendingArr = trending as unknown[];
+        const stripSensitiveFields = (m: unknown): unknown => {
+          if (!m || typeof m !== 'object') return m;
+          const copy = { ...(m as Record<string, unknown>) };
+          delete copy.episodes;
+          delete copy.video_url;
+          delete copy.videoUrl;
+          delete copy.link_m3u8;
+          delete copy.link_embed;
+          delete copy.streamUrl;
+          delete copy.sourceUrl;
+          delete copy.createdBy;
+          delete copy.updatedBy;
+          delete copy.__v;
+          delete copy.isDeleted;
+          return copy;
+        };
+
+        const latestArr = (latest as unknown[]).map(stripSensitiveFields);
+        const trendingArr = (trending as unknown[]).map(stripSensitiveFields);
+        const topRatedArr = (topRated as unknown[]).map(stripSensitiveFields);
 
         const featured = latestArr.slice(0, 6);
         const top10 = Array.isArray(trendingArr) && trendingArr.length > 0
           ? trendingArr.slice(0, 10)
           : latestArr.slice(0, 10);
         const mostViewed = (top10 as Array<unknown>).map((m, idx) => ({ ...(m as object), rank: idx + 1 }));
-        const topMovies = Array.isArray(topRated) && (topRated as unknown[]).length > 0
-          ? (topRated as unknown[]).slice(0, 12)
+        const topMovies = Array.isArray(topRatedArr) && topRatedArr.length > 0
+          ? topRatedArr.slice(0, 12)
           : latestArr.slice(0, 12);
 
         return {
@@ -202,7 +220,7 @@ export async function getDashboardDataForISR(): Promise<DashboardSnapshot | null
           mostViewedMovies: mostViewed,
           latestMovies: latestArr.slice(0, 24),
           animeSpotlightMovies: (fallback?.dashboard?.animeSpotlightMovies as unknown[]) || [],
-          moviesDetail: (fallback?.moviesDetail as Record<string, unknown>) || {},
+          moviesDetail: {},
           source: 'live_api',
           generatedAt: new Date().toISOString()
         };

@@ -1,22 +1,35 @@
-import React, { useState, useCallback, useMemo } from 'react';
-import { FaFilter, FaSearch, FaArrowRight, FaCaretDown, FaCaretUp, FaThLarge, FaSlidersH } from 'react-icons/fa';
+/**
+ * @file MovieFilter.tsx
+ * @description Browse & Search filter bar ("Kho Phim Tuyển Chọn") with format
+ * tabs, collapsible 5-column custom downward dropdowns (Genre, Country, Year,
+ * Language, Sort including Điểm TMDB), and instant filter application.
+ */
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import {
+  FaFilter,
+  FaUndo,
+  FaChevronUp,
+  FaChevronDown,
+  FaTag,
+  FaGlobe,
+  FaCalendarAlt,
+  FaLanguage,
+  FaSortAmountDown,
+  FaCheck
+} from 'react-icons/fa';
 import styles from '@/styles/MovieFilter.module.css';
 import { useClientYears } from '@/features/client/years/hooks/useClientYears';
 
-/**
- * The filter values currently applied by the movie filter panel.
- * Every field holds the display label that is sent to the backend.
- */
 export interface MovieFilterState {
-  status: string;           // 'all' | 'Coming soon' | 'Now showing' | 'Complete'
-  format: string;           // 'all' | 'Cinema'
-  country: string;          // 'all' | 'Europe & America' | 'Korea' ... (or a string[])
-  type: string;             // 'all' | 'Single movie' | 'Series'
-  ageRating: string;        // 'all' | 'P (All ages)' ...
-  categories: string[];     // ['all'] or ['Action', 'Drama'...]
-  version: string;          // 'all' | 'Subtitled' | 'Dubbed' | 'Northern dub' | 'Southern dub'
-  year: string;             // 'all' | '2026' | '2025' ...
-  sort: string;             // 'Newest' | 'Recently updated' | 'IMDb score' | 'Views'
+  status: string;
+  format: string;
+  country: string;
+  type: string;
+  ageRating: string;
+  categories: string[];
+  version: string;
+  year: string;
+  sort: string;
 }
 
 export interface MovieFilterProps {
@@ -27,30 +40,24 @@ export interface MovieFilterProps {
   onClose?: () => void;
   onReset?: () => void;
   themeColor?: 'amber' | 'red';
-  showTitleHeader?: boolean;   // Show the title header outside of the panel
-  titleText?: string;          // Defaults to "Browse"
+  showTitleHeader?: boolean;
+  titleText?: string;
   className?: string;
-  defaultOpen?: boolean;       // Whether the panel starts expanded
+  defaultOpen?: boolean;
 }
 
-// 1. Release status
 export const STATUS_LIST = ['Tất cả', 'Sắp chiếu', 'Đang chiếu', 'Trọn bộ'];
-
-// 2. Format
 export const FORMAT_LIST = ['Tất cả', 'Chiếu Rạp'];
 
-// 3. Country
 export const COUNTRY_LIST = [
   'Tất cả', 'Âu Mỹ', 'Ba Lan', 'Canada', 'Châu Á', 'Châu Âu', 'Colombia',
   'Đài Loan', 'Đức', 'Hàn Quốc', 'Hồng Kông', 'Indonesia', 'Ireland',
   'Malaysia', 'Nhật Bản', 'Philippines', 'Tây Ban Nha', 'Thái Lan',
-  'Trung quốc', 'United States of America', 'Việt Nam'
+  'Trung Quốc', 'Việt Nam'
 ];
 
-// 4. Movie type
-export const TYPE_LIST = ['Tất cả', 'Phim lẻ', 'Phim bộ'];
+export const TYPE_LIST = ['Tất cả', 'Phim lẻ', 'Phim bộ', 'TV Shows'];
 
-// 5. Age rating
 export const AGE_RATING_LIST = [
   'Tất cả',
   'P (Mọi lứa tuổi)',
@@ -60,42 +67,37 @@ export const AGE_RATING_LIST = [
   'T18 (18 tuổi trở lên)'
 ];
 
-// 6. Genre
 export const CATEGORY_LIST = [
-  'Tất cả', 'Âm Nhạc', 'Ẩm Thực', 'Anime', 'Báo Thù', 'Bí ẩn', "Boy's Love", 'Boys Love',
-  'Cảm Động', 'Chích Kịch', 'Chiến Tranh', 'Chiếu Rạp', 'Chính kịch', 'Chính Sự', 'Chính Trị',
-  'Chữa Lành', 'Chuyển Thể', 'Cổ Điển', 'Cổ Trang', 'Công Sở', 'Cung Đấu', 'Cuối Tuần',
-  'Dã Sử', 'Dịp Lễ', 'Du Lịch', 'Đô Thị', 'Đời Sống', 'Đời Thường', 'Gay Cấn', 'Gia Đấu',
-  'Gia đình', 'Giả Tưởng', 'Giật gân', 'Hài Hước', 'Hành Động', 'Hành Sự', 'Hình Sự',
-  'Hoạt Hình', 'Học Đường', 'Hồi Hội', 'Hồi Hộp', 'Hôn Nhân', 'Huyền Huyễn', 'Khoa Học',
-  'Kịch Tính', 'Kiếm Hiệp', 'Kinh Dị', 'Kinh Điển', 'Kỳ Ảo', 'Lãng Mạn', 'Lãng mạn',
-  'LGBTQ+', 'Lịch Sử', 'Nghịch Tập', 'Ngôn Tình', 'Ngược Luyến', 'Nữ Chủ', 'Nữ Cường',
-  'Phá Án', 'Pháp Lý', 'Phiêu Lưu', 'Phim Chính Kịch', 'Phim Ngắn', 'Quyền Mưu',
-  'Sắp Chiếu', 'Siêu Anh Hùng', 'Siêu Nhiên', 'Sitcom', 'Tài liệu', 'Tâm Linh',
-  'Tâm Lý', 'Thần Thoại', 'Thần Tượng', 'Thành Thị', 'Thanh Xuân', 'Thể Thao',
-  'Thôn Quê', 'Thương Trường', 'Tiên Hiệp', 'Tình bạn', 'Tình Báo', 'Tình Cảm',
-  'Tình Tiết', 'Tội Phạm', 'Trinh Thám', 'Trường Học', 'Truyền hình',
-  'Truyền Hình Thực Tế', 'TVB', 'Văn Phòng', 'Viễn Tưởng', 'Võ Hiệp', 'Võ Thuật',
-  'Webtoon', 'Xuyên Không', 'Y khoa'
+  'Tất cả', 'Âm Nhạc', 'Ẩm Thực', 'Anime', 'Báo Thù', 'Bí ẩn', 'Cảm Động',
+  'Chiến Tranh', 'Chiếu Rạp', 'Chính kịch', 'Cổ Trang', 'Cung Đấu', 'Đô Thị',
+  'Gia đình', 'Giả Tưởng', 'Giật gân', 'Hài Hước', 'Hành Động', 'Hình Sự',
+  'Hoạt Hình', 'Học Đường', 'Hồi Hộp', 'Huyền Huyễn', 'Khoa Học', 'Kiếm Hiệp',
+  'Kinh Dị', 'Kinh Điển', 'Kỳ Ảo', 'Lãng Mạn', 'Lịch Sử', 'Ngôn Tình',
+  'Phiêu Lưu', 'Siêu Anh Hùng', 'Siêu Nhiên', 'Sitcom', 'Tài liệu', 'Tâm Lý',
+  'Thần Thoại', 'Thanh Xuân', 'Thể Thao', 'Tiên Hiệp', 'Tình Cảm', 'Tội Phạm',
+  'Trinh Thám', 'Viễn Tưởng', 'Võ Thuật', 'Xuyên Không', 'Y khoa'
 ];
 
-// 7. Version
 export const VERSION_LIST = [
   'Tất cả',
+  'Thuyết minh',
   'Phụ đề',
-  'Lồng tiếng',
-  'Thuyết minh giọng Bắc',
-  'Thuyết minh giọng Nam'
+  'Lồng tiếng'
 ];
 
-// 8. Release year
 export const YEAR_LIST = [
   'Tất cả', '2026', '2025', '2024', '2023', '2022', '2021', '2020',
   '2019', '2018', '2017', '2016', '2015', '2014', '2013', '2012', '2011'
 ];
 
-// 9. Sorting
-export const SORT_LIST = ['Mới nhất', 'Mới cập nhật', 'Điểm IMDb', 'Lượt xem'];
+export const SORT_LIST = [
+  'Mặc định',
+  'Mới nhất',
+  'Điểm TMDB',
+  'Năm (mới - cũ)',
+  'Năm (cũ - mới)',
+  'Cũ nhất'
+];
 
 export const INITIAL_MOVIE_FILTER_STATE: MovieFilterState = {
   status: 'Tất cả',
@@ -106,12 +108,35 @@ export const INITIAL_MOVIE_FILTER_STATE: MovieFilterState = {
   categories: ['Tất cả'],
   version: 'Tất cả',
   year: 'Tất cả',
-  sort: 'Mới nhất'
+  sort: 'Mặc định'
 };
 
-/**
- * Slug generator to normalize Vietnamese text for database queries
- */
+type FormatTabId =
+  | 'all'
+  | 'single'
+  | 'series'
+  | 'anime'
+  | 'cinema'
+  | 'ongoing'
+  | 'tvshows';
+
+type DropdownKey = 'category' | 'country' | 'year' | 'language' | 'sort';
+
+interface FormatTabItem {
+  id: FormatTabId;
+  label: string;
+}
+
+const FORMAT_TABS: FormatTabItem[] = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'single', label: 'Phim Lẻ' },
+  { id: 'series', label: 'Phim Bộ' },
+  { id: 'anime', label: 'Hoạt Hình' },
+  { id: 'cinema', label: 'Phim Chiếu Rạp' },
+  { id: 'ongoing', label: 'Phim đang chiếu' },
+  { id: 'tvshows', label: 'TV Shows' }
+];
+
 function toDatabaseSlug(text: string): string {
   return text
     .toLowerCase()
@@ -125,15 +150,11 @@ function toDatabaseSlug(text: string): string {
 
 /**
  * Converts the filter state into the query parameters expected by the
- * backend movies endpoint (`/api/v1/movies`).
- *
- * @param filters - The filter values selected by the user.
- * @returns The query parameters ready to be sent to the API.
+ * backend movies endpoint.
  */
-export function filterStateToQueryParams(filters: MovieFilterState): Record<string, any> {
-  const params: Record<string, any> = {};
+export function filterStateToQueryParams(filters: MovieFilterState): Record<string, string | boolean> {
+  const params: Record<string, string | boolean> = {};
 
-  // Status mapping
   if (filters.status && filters.status !== 'Tất cả') {
     if (filters.status === 'Sắp chiếu') params.status = 'trailer';
     else if (filters.status === 'Đang chiếu') params.status = 'ongoing';
@@ -141,61 +162,128 @@ export function filterStateToQueryParams(filters: MovieFilterState): Record<stri
     else params.status = toDatabaseSlug(filters.status);
   }
 
-  // Format mapping
   if (filters.format === 'Chiếu Rạp') {
     params.chieuRap = true;
   }
 
-  // Type mapping
   if (filters.type && filters.type !== 'Tất cả') {
     if (filters.type === 'Phim lẻ') params.type = 'single';
     else if (filters.type === 'Phim bộ') params.type = 'series';
+    else if (filters.type === 'TV Shows') params.type = 'tvshows';
     else params.type = toDatabaseSlug(filters.type);
   }
 
-  // Country mapping
   if (filters.country && filters.country !== 'Tất cả') {
     params.country = toDatabaseSlug(filters.country);
   }
 
-  // Categories mapping
   if (filters.categories && filters.categories.length > 0 && !filters.categories.includes('Tất cả')) {
-    params.category = filters.categories.map(c => toDatabaseSlug(c)).join(',');
+    params.category = filters.categories.map((c) => toDatabaseSlug(c)).join(',');
   }
 
-  // Version / Lang mapping
   if (filters.version && filters.version !== 'Tất cả') {
     if (filters.version === 'Phụ đề') params.lang = 'Vietsub';
     else if (filters.version === 'Lồng tiếng') params.lang = 'Lồng Tiếng';
     else params.lang = 'Thuyết Minh';
   }
 
-  // Year mapping
   if (filters.year && filters.year !== 'Tất cả') {
     params.year = filters.year;
   }
 
-  // Sort mapping
-  if (filters.sort && filters.sort !== 'Tất cả') {
+  if (filters.sort && filters.sort !== 'Mặc định') {
     if (filters.sort === 'Mới nhất') params.sort = 'newest';
-    else if (filters.sort === 'Mới cập nhật') params.sort = 'updated';
-    else if (filters.sort === 'Điểm IMDb') params.sort = 'rating';
-    else if (filters.sort === 'Lượt xem') params.sort = 'views';
+    else if (filters.sort === 'Điểm TMDB') params.sort = 'rating';
+    else if (filters.sort === 'Năm (mới - cũ)') params.sort = 'year_desc';
+    else if (filters.sort === 'Năm (cũ - mới)') params.sort = 'year_asc';
+    else if (filters.sort === 'Cũ nhất') params.sort = 'oldest';
   }
 
   return params;
 }
+
+interface CustomSelectFieldProps {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  isOpen: boolean;
+  onToggle: () => void;
+  onSelect: (val: string) => void;
+}
+
+const CustomSelectField: React.FC<CustomSelectFieldProps> = ({
+  id,
+  label,
+  icon,
+  value,
+  options,
+  isOpen,
+  onToggle,
+  onSelect
+}) => {
+  const activeOption = options.find((opt) => opt.value === value) || options[0];
+
+  return (
+    <div className={styles.filterField}>
+      <label htmlFor={id} className={styles.fieldLabel}>
+        <span className={styles.fieldIcon} aria-hidden="true">{icon}</span>
+        <span>{label}</span>
+      </label>
+      <div className={styles.dropdownWrap}>
+        <button
+          id={id}
+          type="button"
+          className={`${styles.selectTrigger} ${isOpen ? styles.selectTriggerOpen : ''}`}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          onClick={onToggle}
+        >
+          <span className={styles.selectValueText}>{activeOption?.label ?? value}</span>
+          {isOpen ? (
+            <FaChevronUp aria-hidden="true" className={styles.selectCaret} />
+          ) : (
+            <FaChevronDown aria-hidden="true" className={styles.selectCaret} />
+          )}
+        </button>
+
+        {isOpen && (
+          <ul
+            className={styles.dropdownMenu}
+            role="listbox"
+            aria-labelledby={id}
+          >
+            {options.map((opt) => {
+              const selected = opt.value === value;
+              return (
+                <li key={opt.value} role="option" aria-selected={selected}>
+                  <button
+                    type="button"
+                    className={`${styles.dropdownOption} ${selected ? styles.dropdownOptionActive : ''}`}
+                    onClick={() => onSelect(opt.value)}
+                  >
+                    <span className={styles.dropdownOptionLabel}>{opt.label}</span>
+                    {selected && <FaCheck className={styles.dropdownCheck} aria-hidden="true" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+};
 
 const MovieFilter: React.FC<MovieFilterProps> = ({
   value,
   defaultValue,
   onChange,
   onSubmit,
-  onClose,
   onReset,
-  themeColor = 'red',
-  showTitleHeader = false,
-  titleText = 'Duyệt tìm',
+  showTitleHeader = true,
+  titleText = 'Kho Phim Tuyển Chọn',
   className = '',
   defaultOpen = true
 }) => {
@@ -203,10 +291,29 @@ const MovieFilter: React.FC<MovieFilterProps> = ({
     ...INITIAL_MOVIE_FILTER_STATE,
     ...defaultValue
   });
-
   const [isOpen, setIsOpen] = useState<boolean>(defaultOpen);
-  const [customYear, setCustomYear] = useState<string>('');
+  const [openDropdown, setOpenDropdown] = useState<DropdownKey | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const { activeYears } = useClientYears();
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent): void => {
+      if (gridRef.current && !gridRef.current.contains(event.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setOpenDropdown(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const availableYears = useMemo(() => {
     if (activeYears && activeYears.length > 0) {
@@ -220,451 +327,236 @@ const MovieFilter: React.FC<MovieFilterProps> = ({
 
   const activeState = value || internalState;
 
-  // Counts how many criteria are currently applied (everything except "All")
-  const activeFiltersCount = useMemo(() => {
-    let count = 0;
-    if (activeState.status && activeState.status !== 'Tất cả') count++;
-    if (activeState.format && activeState.format !== 'Tất cả') count++;
-    if (activeState.country && activeState.country !== 'Tất cả') count++;
-    if (activeState.type && activeState.type !== 'Tất cả') count++;
-    if (activeState.ageRating && activeState.ageRating !== 'Tất cả') count++;
-    if (activeState.categories && activeState.categories.length > 0 && !activeState.categories.includes('Tất cả')) {
-      count += activeState.categories.length;
-    }
-    if (activeState.version && activeState.version !== 'Tất cả') count++;
-    if (activeState.year && activeState.year !== 'Tất cả') count++;
-    if (activeState.sort && activeState.sort !== 'Mới nhất') count++;
-    return count;
+  const activeTabId: FormatTabId = useMemo(() => {
+    if (activeState.type === 'Phim lẻ') return 'single';
+    if (activeState.type === 'Phim bộ') return 'series';
+    if (activeState.type === 'TV Shows') return 'tvshows';
+    if (activeState.categories?.includes('Hoạt Hình')) return 'anime';
+    if (activeState.format === 'Chiếu Rạp') return 'cinema';
+    if (activeState.status === 'Đang chiếu') return 'ongoing';
+    return 'all';
   }, [activeState]);
 
-  // Short summary of the selected filters, shown while the panel is collapsed
-  const activeChips = useMemo(() => {
-    const list: string[] = [];
-    if (activeState.status && activeState.status !== 'Tất cả') list.push(activeState.status);
-    if (activeState.format && activeState.format !== 'Tất cả') list.push(activeState.format);
-    if (activeState.country && activeState.country !== 'Tất cả') list.push(activeState.country);
-    if (activeState.type && activeState.type !== 'Tất cả') list.push(activeState.type);
-    if (activeState.ageRating && activeState.ageRating !== 'Tất cả') list.push(activeState.ageRating);
-    if (activeState.categories && activeState.categories.length > 0 && !activeState.categories.includes('Tất cả')) {
-      list.push(...activeState.categories);
-    }
-    if (activeState.version && activeState.version !== 'Tất cả') list.push(activeState.version);
-    if (activeState.year && activeState.year !== 'Tất cả') list.push(`Năm ${activeState.year}`);
-    if (activeState.sort && activeState.sort !== 'Mới nhất') list.push(activeState.sort);
-    return list;
-  }, [activeState]);
-
-  // Active styles based on theme
-  const isRed = themeColor === 'red';
-  const boxedActive = isRed ? styles.boxedChipActiveRed : styles.boxedChipActiveAmber;
-  const textActive = isRed ? styles.textChipActiveRed : styles.textChipActiveAmber;
-  const sortActive = isRed ? styles.sortChipActiveRed : styles.sortChipActiveAmber;
-  const submitBtnClass = isRed ? styles.submitBtn : `${styles.submitBtn} ${styles.submitBtnAmber}`;
-  const toggleBtnClass = isRed ? styles.filterToggleBtn : `${styles.filterToggleBtn} ${styles.filterToggleBtnAmber}`;
-  const headerIconWrapClass = isRed ? styles.filterHeaderIconWrap : `${styles.filterHeaderIconWrap} ${styles.filterHeaderIconWrapAmber}`;
-  const activeBadgeClass = isRed ? styles.filterActiveBadge : `${styles.filterActiveBadge} ${styles.filterActiveBadgeAmber}`;
-  const resetBtnClass = isRed ? styles.resetTextBtn : `${styles.resetTextBtn} ${styles.resetTextBtnAmber}`;
-  const headerResetBtnClass = isRed ? styles.headerResetBtn : `${styles.headerResetBtn} ${styles.headerResetBtnAmber}`;
-  const yearWrapClass = isRed ? styles.yearInputWrap : `${styles.yearInputWrap} ${styles.yearInputWrapAmber}`;
-  const yearIconClass = isRed ? styles.yearInputIcon : `${styles.yearInputIcon} ${styles.yearInputIconAmber}`;
-  const browserTitleIconClass = isRed ? styles.browserTitleIcon : `${styles.browserTitleIcon} ${styles.browserTitleIconAmber}`;
-
-  // Update handler
-  const updateFilters = useCallback((updater: (prev: MovieFilterState) => MovieFilterState) => {
-    const nextState = updater(activeState);
-    if (!value) {
-      setInternalState(nextState);
-    }
-    onChange?.(nextState);
-  }, [activeState, value, onChange]);
-
-  // Single select for status, format, country, type, ageRating, version, sort
-  const handleSingleSelect = useCallback((key: keyof Omit<MovieFilterState, 'categories'>, item: string) => {
-    updateFilters(prev => ({
-      ...prev,
-      [key]: item
-    }));
-  }, [updateFilters]);
-
-  // Year select (from preset or custom input)
-  const handleYearSelect = useCallback((yr: string) => {
-    setCustomYear('');
-    updateFilters(prev => ({
-      ...prev,
-      year: yr
-    }));
-  }, [updateFilters]);
-
-  const handleCustomYearChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setCustomYear(val);
-    if (val.trim()) {
-      updateFilters(prev => ({
-        ...prev,
-        year: val.trim()
-      }));
-    }
-  }, [updateFilters]);
-
-  // Multi select for categories
-  const handleCategorySelect = useCallback((cat: string) => {
-    updateFilters(prev => {
-      if (cat === 'Tất cả') {
-        return { ...prev, categories: ['Tất cả'] };
+  const commitFilters = useCallback(
+    (nextState: MovieFilterState) => {
+      if (!value) {
+        setInternalState(nextState);
       }
+      onChange?.(nextState);
+      onSubmit?.(nextState);
+    },
+    [value, onChange, onSubmit]
+  );
 
-      const withoutAll = prev.categories.filter(c => c !== 'Tất cả');
-      const isSelected = withoutAll.includes(cat);
-
-      const nextCats = isSelected
-        ? withoutAll.filter(c => c !== cat)
-        : [...withoutAll, cat];
-
-      return {
-        ...prev,
-        categories: nextCats.length === 0 ? ['Tất cả'] : nextCats
+  const handleTabClick = useCallback(
+    (tabId: FormatTabId) => {
+      const next: MovieFilterState = {
+        ...activeState,
+        type: 'Tất cả',
+        format: 'Tất cả',
+        status: 'Tất cả',
+        categories: activeState.categories.filter((c) => c !== 'Hoạt Hình')
       };
-    });
-  }, [updateFilters]);
+      if (next.categories.length === 0) next.categories = ['Tất cả'];
 
-  // Submit button click
-  const handleSubmit = useCallback(() => {
-    onSubmit?.(activeState);
-  }, [onSubmit, activeState]);
+      if (tabId === 'single') next.type = 'Phim lẻ';
+      else if (tabId === 'series') next.type = 'Phim bộ';
+      else if (tabId === 'tvshows') next.type = 'TV Shows';
+      else if (tabId === 'anime') next.categories = ['Hoạt Hình'];
+      else if (tabId === 'cinema') next.format = 'Chiếu Rạp';
+      else if (tabId === 'ongoing') next.status = 'Đang chiếu';
 
-  // Close button click
-  const handleClose = useCallback(() => {
-    setIsOpen(false);
-    onClose?.();
-  }, [onClose]);
+      commitFilters(next);
+    },
+    [activeState, commitFilters]
+  );
 
-  // Reset button click
   const handleReset = useCallback(() => {
-    setCustomYear('');
-    const reset = { ...INITIAL_MOVIE_FILTER_STATE };
+    const resetState = { ...INITIAL_MOVIE_FILTER_STATE };
+    setOpenDropdown(null);
     if (!value) {
-      setInternalState(reset);
+      setInternalState(resetState);
     }
-    onChange?.(reset);
+    onChange?.(resetState);
     onReset?.();
-  }, [value, onChange, onReset]);
+    onSubmit?.(resetState);
+  }, [value, onChange, onReset, onSubmit]);
+
+  const selectedCategory =
+    activeState.categories?.length && !activeState.categories.includes('Tất cả')
+      ? activeState.categories[0]
+      : 'Tất cả';
+
+  const categoryOptions = useMemo(
+    () => [
+      { value: 'Tất cả', label: 'Toàn bộ thể loại' },
+      ...CATEGORY_LIST.filter((c) => c !== 'Tất cả').map((c) => ({ value: c, label: c }))
+    ],
+    []
+  );
+
+  const countryOptions = useMemo(
+    () => [
+      { value: 'Tất cả', label: 'Toàn bộ khu vực' },
+      ...COUNTRY_LIST.filter((c) => c !== 'Tất cả').map((c) => ({ value: c, label: c }))
+    ],
+    []
+  );
+
+  const yearOptions = useMemo(
+    () => [
+      { value: 'Tất cả', label: 'Toàn bộ các năm' },
+      ...availableYears.filter((y) => y !== 'Tất cả').map((y) => ({ value: y, label: y }))
+    ],
+    [availableYears]
+  );
+
+  const languageOptions = useMemo(
+    () => [
+      { value: 'Tất cả', label: 'Toàn bộ ngôn ngữ' },
+      ...VERSION_LIST.filter((v) => v !== 'Tất cả').map((v) => ({ value: v, label: v }))
+    ],
+    []
+  );
+
+  const sortOptions = useMemo(
+    () => SORT_LIST.map((s) => ({ value: s, label: s })),
+    []
+  );
 
   return (
-    <div className={`${styles.browserContainer} ${className}`}>
-      {/* 1. Optional External Page Header */}
+    <section className={`${styles.browseFilterWrap} ${className}`} aria-label="Bộ lọc kho phim">
       {showTitleHeader && (
-        <div className={styles.browserTitleRow}>
-          <h2 className={styles.browserMainTitle}>
-            <span className={browserTitleIconClass}>
-              <FaThLarge />
-            </span>
-            {titleText}
-          </h2>
+        <div className={styles.heroHeader}>
+          <h2 className={styles.heroTitle}>{titleText}</h2>
+          <p className={styles.heroSubtitle}>
+            Khám phá kho phim trực tuyến phong phú đầy đủ thể loại, cập nhật nội dung chất lượng cao HD &amp; Vietsub mỗi ngày.
+          </p>
         </div>
       )}
 
-      {/* 2. Main Filter Card Panel */}
-      <div className={`${styles.filterCard} ${!isOpen ? styles.filterCardCollapsed : ''}`}>
-        {/* Integrated Card Header (Never leaves the button lonely!) */}
-        <div
-          className={`${styles.filterCardHeader} ${isOpen ? styles.filterHeaderWithBorder : ''}`}
-          onClick={() => setIsOpen(!isOpen)}
-        >
-          <div className={styles.filterHeaderLeft}>
-            <div className={headerIconWrapClass}>
-              <FaSlidersH />
-            </div>
-            <div className={styles.filterHeaderTitleGroup}>
-              <span className={styles.filterHeaderTitle}>Bộ lọc nâng cao</span>
-              {activeFiltersCount > 0 ? (
-                <span className={activeBadgeClass}>
-                  Đã chọn:
-                </span>
-              ) : (
-                <span className={styles.filterDefaultHint}>
-                  (Tất cả phim)
-                </span>
-              )}
-            </div>
-
-            {/* Khi thu gọn, hiển thị preview tóm tắt các nhãn đang chọn */}
-            {!isOpen && activeChips.length > 0 && (
-              <div className={styles.collapsedChipsPreview}>
-                {activeChips.slice(0, 5).map((chip, idx) => (
-                  <span key={idx} className={styles.collapsedChipBadge}>
-                    {chip}
-                  </span>
-                ))}
-                {activeChips.length > 5 && (
-                  <span className={styles.collapsedChipBadge}>
-                    +{activeChips.length - 5}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className={styles.filterHeaderRight}>
-            {activeFiltersCount > 0 && (
-              <button
-                type="button"
-                className={headerResetBtnClass}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleReset();
-                }}
-                title="Đặt lại toàn bộ tiêu chí về mặc định"
-              >
-                Đặt lại
-              </button>
-            )}
-
+      {/* Format Tabs Row */}
+      <div className={styles.tabsBar} role="tablist" aria-label="Danh mục phim">
+        {FORMAT_TABS.map((tab) => {
+          const isActive = activeTabId === tab.id;
+          return (
             <button
+              key={tab.id}
               type="button"
-              className={toggleBtnClass}
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsOpen(!isOpen);
-              }}
-              aria-expanded={isOpen}
+              role="tab"
+              aria-selected={isActive}
+              className={`${styles.tabBtn} ${isActive ? styles.tabBtnActive : ''}`}
+              onClick={() => handleTabClick(tab.id)}
             >
-              <FaFilter size={12} />
-              {isOpen ? 'Thu gọn' : 'Mở rộng bộ lọc'}
-              {isOpen ? <FaCaretUp /> : <FaCaretDown />}
+              {tab.label}
             </button>
-          </div>
-        </div>
-
-        {isOpen && (
-          <>
-            <div className={styles.filterRows}>
-              {/* Row 1: Tình trạng */}
-              <div className={styles.filterRow}>
-                <div className={styles.rowLabel}>Tình trạng:</div>
-                <div className={styles.rowOptions}>
-                  {STATUS_LIST.map(st => {
-                    const isActive = activeState.status === st;
-                    return (
-                      <button
-                        key={st}
-                        type="button"
-                        className={st === 'Tất cả' ? `${styles.boxedChip} ${isActive ? boxedActive : ''}` : `${styles.textChip} ${isActive ? textActive : ''}`}
-                        onClick={() => handleSingleSelect('status', st)}
-                      >
-                        {st}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Row 2: Định dạng */}
-              <div className={styles.filterRow}>
-                <div className={styles.rowLabel}>Định dạng:</div>
-                <div className={styles.rowOptions}>
-                  {FORMAT_LIST.map(fmt => {
-                    const isActive = activeState.format === fmt;
-                    return (
-                      <button
-                        key={fmt}
-                        type="button"
-                        className={fmt === 'Tất cả' ? `${styles.boxedChip} ${isActive ? boxedActive : ''}` : `${styles.textChip} ${isActive ? textActive : ''}`}
-                        onClick={() => handleSingleSelect('format', fmt)}
-                      >
-                        {fmt}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Row 3: Quốc gia */}
-              <div className={styles.filterRow}>
-                <div className={styles.rowLabel}>Quốc gia:</div>
-                <div className={styles.rowOptions}>
-                  {COUNTRY_LIST.map(c => {
-                    const isActive = activeState.country === c;
-                    return (
-                      <button
-                        key={c}
-                        type="button"
-                        className={c === 'Tất cả' ? `${styles.boxedChip} ${isActive ? boxedActive : ''}` : `${styles.textChip} ${isActive ? textActive : ''}`}
-                        onClick={() => handleSingleSelect('country', c)}
-                      >
-                        {c}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Row 4: Loại phim */}
-              <div className={styles.filterRow}>
-                <div className={styles.rowLabel}>Loại phim:</div>
-                <div className={styles.rowOptions}>
-                  {TYPE_LIST.map(tp => {
-                    const isActive = activeState.type === tp;
-                    return (
-                      <button
-                        key={tp}
-                        type="button"
-                        className={tp === 'Tất cả' ? `${styles.boxedChip} ${isActive ? boxedActive : ''}` : `${styles.textChip} ${isActive ? textActive : ''}`}
-                        onClick={() => handleSingleSelect('type', tp)}
-                      >
-                        {tp}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Row 5: Xếp hạng */}
-              <div className={styles.filterRow}>
-                <div className={styles.rowLabel}>Xếp hạng:</div>
-                <div className={styles.rowOptions}>
-                  {AGE_RATING_LIST.map(ar => {
-                    const isActive = activeState.ageRating === ar;
-                    return (
-                      <button
-                        key={ar}
-                        type="button"
-                        className={ar === 'Tất cả' ? `${styles.boxedChip} ${isActive ? boxedActive : ''}` : `${styles.textChip} ${isActive ? textActive : ''}`}
-                        onClick={() => handleSingleSelect('ageRating', ar)}
-                      >
-                        {ar}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Row 6: Thể loại */}
-              <div className={styles.filterRow}>
-                <div className={styles.rowLabel}>Thể loại:</div>
-                <div className={styles.rowOptions}>
-                  {CATEGORY_LIST.map(cat => {
-                    const isActive = activeState.categories.includes(cat);
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        className={cat === 'Tất cả' ? `${styles.boxedChip} ${isActive ? boxedActive : ''}` : `${styles.textChip} ${isActive ? textActive : ''}`}
-                        onClick={() => handleCategorySelect(cat)}
-                      >
-                        {cat}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Row 7: Phiên bản */}
-              <div className={styles.filterRow}>
-                <div className={styles.rowLabel}>Phiên bản:</div>
-                <div className={styles.rowOptions}>
-                  {VERSION_LIST.map(ver => {
-                    const isActive = activeState.version === ver;
-                    return (
-                      <button
-                        key={ver}
-                        type="button"
-                        className={ver === 'Tất cả' ? `${styles.boxedChip} ${isActive ? boxedActive : ''}` : `${styles.textChip} ${isActive ? textActive : ''}`}
-                        onClick={() => handleSingleSelect('version', ver)}
-                      >
-                        {ver}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Row 8: Năm sản xuất */}
-              <div className={styles.filterRow}>
-                <div className={styles.rowLabel}>Năm sản xuất:</div>
-                <div className={styles.rowOptions}>
-                  {availableYears.map(yr => {
-                    const isActive = activeState.year === yr && !customYear;
-                    return (
-                      <button
-                        key={yr}
-                        type="button"
-                        className={yr === 'Tất cả' ? `${styles.boxedChip} ${isActive ? boxedActive : ''}` : `${styles.textChip} ${isActive ? textActive : ''}`}
-                        onClick={() => handleYearSelect(yr)}
-                      >
-                        {yr}
-                      </button>
-                    );
-                  })}
-
-                  {/* Input Search Year */}
-                  <div className={yearWrapClass}>
-                    <FaSearch className={yearIconClass} />
-                    <input
-                      type="number"
-                      min="1900"
-                      max="2100"
-                      className={styles.yearInput}
-                      placeholder="Nhập năm"
-                      value={customYear}
-                      onChange={handleCustomYearChange}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Row 9: Sắp xếp */}
-              <div className={styles.filterRow}>
-                <div className={styles.rowLabel}>Sắp xếp:</div>
-                <div className={styles.rowOptions}>
-                  {SORT_LIST.map(srt => {
-                    const isActive = activeState.sort === srt;
-                    return (
-                      <button
-                        key={srt}
-                        type="button"
-                        className={`${styles.sortChip} ${isActive ? sortActive : ''}`}
-                        onClick={() => handleSingleSelect('sort', srt)}
-                      >
-                        {srt}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* 3. Footer Action Row */}
-            <div className={styles.filterFooter}>
-              <button
-                type="button"
-                className={submitBtnClass}
-                onClick={handleSubmit}
-              >
-                Lọc kết quả <FaArrowRight size={13} />
-              </button>
-
-              <button
-                type="button"
-                className={styles.closeBtn}
-                onClick={handleClose}
-              >
-                Thu gọn
-              </button>
-
-              {/* <button
-                type="button"
-                className={resetBtnClass}
-                onClick={handleReset}
-                title="Đặt lại toàn bộ tiêu chí về mặc định"
-              >
-                Đặt lại
-              </button> */}
-            </div>
-          </>
-        )}
+          );
+        })}
       </div>
-    </div>
+
+      {/* Filter Toggle & Clear Row */}
+      <div className={styles.toolbarRow}>
+        <button
+          type="button"
+          className={`${styles.toggleBtn} ${isOpen ? styles.toggleBtnActive : ''}`}
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+        >
+          <FaFilter aria-hidden="true" className={styles.toolbarIcon} />
+          <span>{isOpen ? 'Thu gọn bộ lọc' : 'Mở rộng bộ lọc'}</span>
+          {isOpen ? (
+            <FaChevronUp aria-hidden="true" className={styles.chevronIcon} />
+          ) : (
+            <FaChevronDown aria-hidden="true" className={styles.chevronIcon} />
+          )}
+        </button>
+
+        <button
+          type="button"
+          className={styles.clearBtn}
+          onClick={handleReset}
+        >
+          <FaUndo aria-hidden="true" className={styles.toolbarIcon} />
+          <span>Xóa bộ lọc</span>
+        </button>
+      </div>
+
+      {/* 5-Column Custom Downward Dropdowns Row */}
+      {isOpen && (
+        <div className={styles.dropdownGrid} ref={gridRef}>
+          <CustomSelectField
+            id="filter-category"
+            label="LOẠI HÌNH"
+            icon={<FaTag />}
+            value={selectedCategory}
+            options={categoryOptions}
+            isOpen={openDropdown === 'category'}
+            onToggle={() => setOpenDropdown((prev) => (prev === 'category' ? null : 'category'))}
+            onSelect={(val) => {
+              setOpenDropdown(null);
+              commitFilters({ ...activeState, categories: [val] });
+            }}
+          />
+
+          <CustomSelectField
+            id="filter-country"
+            label="KHU VỰC"
+            icon={<FaGlobe />}
+            value={activeState.country || 'Tất cả'}
+            options={countryOptions}
+            isOpen={openDropdown === 'country'}
+            onToggle={() => setOpenDropdown((prev) => (prev === 'country' ? null : 'country'))}
+            onSelect={(val) => {
+              setOpenDropdown(null);
+              commitFilters({ ...activeState, country: val });
+            }}
+          />
+
+          <CustomSelectField
+            id="filter-year"
+            label="NĂM PHÁT HÀNH"
+            icon={<FaCalendarAlt />}
+            value={activeState.year || 'Tất cả'}
+            options={yearOptions}
+            isOpen={openDropdown === 'year'}
+            onToggle={() => setOpenDropdown((prev) => (prev === 'year' ? null : 'year'))}
+            onSelect={(val) => {
+              setOpenDropdown(null);
+              commitFilters({ ...activeState, year: val });
+            }}
+          />
+
+          <CustomSelectField
+            id="filter-language"
+            label="NGÔN NGỮ"
+            icon={<FaLanguage />}
+            value={activeState.version || 'Tất cả'}
+            options={languageOptions}
+            isOpen={openDropdown === 'language'}
+            onToggle={() => setOpenDropdown((prev) => (prev === 'language' ? null : 'language'))}
+            onSelect={(val) => {
+              setOpenDropdown(null);
+              commitFilters({ ...activeState, version: val });
+            }}
+          />
+
+          <CustomSelectField
+            id="filter-sort"
+            label="SẮP XẾP"
+            icon={<FaSortAmountDown />}
+            value={activeState.sort || 'Mặc định'}
+            options={sortOptions}
+            isOpen={openDropdown === 'sort'}
+            onToggle={() => setOpenDropdown((prev) => (prev === 'sort' ? null : 'sort'))}
+            onSelect={(val) => {
+              setOpenDropdown(null);
+              commitFilters({ ...activeState, sort: val });
+            }}
+          />
+        </div>
+      )}
+    </section>
   );
 };
 
-export default React.memo(MovieFilter);
+export default MovieFilter;

@@ -13,24 +13,35 @@
  * 8. 100% clickable hit area via Next.js Link with proper event delegation.
  */
 
-import React, { useState, MouseEvent } from 'react';
+import React, { useState, MouseEvent, memo } from 'react';
 import Link from 'next/link';
-import { FaPlay, FaStar, FaBookmark, FaRegBookmark, FaExclamationCircle } from 'react-icons/fa';
+import Image from 'next/image';
+import { FaPlay, FaStar, FaHeart, FaRegHeart, FaBookmark, FaRegBookmark, FaExclamationCircle } from 'react-icons/fa';
 import { resolveImageUrl } from '@/config/movieConfig';
 import { LOCAL_DEFAULT_POSTER } from '@/config/movieFallbackConfig';
 import { formatYear, getTaxonomyName } from '@/utils/taxonomy';
 import { cleanMovieTitle } from '@/utils/movieNormalizer';
 import { getWatchProgress } from '@/utils/watchProgress';
 import watchLaterService from '@/API/services/watchLaterService';
+import { useFavoritesStore } from '@/stores/useFavoritesStore';
 import type { CountryMovieItem, RawMovie } from '../types/country.types';
 import styles from '@/styles/CountryPage.module.css';
 
 export interface CountryMovieCardProps {
   movie: CountryMovieItem | RawMovie;
   onPlayTrailer?: (movie: CountryMovieItem | RawMovie) => void;
+  priority?: boolean;
 }
 
 const LOCAL_WATCH_LATER_KEY = 'user_local_watch_later';
+
+const optimizePosterUrl = (url: string): string => {
+  if (!url) return LOCAL_DEFAULT_POSTER;
+  if (url.includes('image.tmdb.org/t/p/original/')) {
+    return url.replace('/t/p/original/', '/t/p/w342/');
+  }
+  return url;
+};
 
 type QualityTier = '4k' | 'fhd' | 'hd' | 'cam' | 'trailer' | 'standard';
 type LanguageType = 'vietsub' | 'thuyet-minh' | 'long-tieng' | 'raw';
@@ -48,9 +59,9 @@ const getQualityTier = (quality?: string | null): QualityTier => {
 
 
 
-export const CountryMovieCard: React.FC<CountryMovieCardProps> = ({ movie, onPlayTrailer }) => {
+const CountryMovieCardComponent: React.FC<CountryMovieCardProps> = ({ movie, onPlayTrailer, priority = false }) => {
   const rawPoster = (movie.posterUrl || movie.poster_url || movie.thumbUrl || movie.thumb_url || '') as string;
-  const initialPosterSrc = resolveImageUrl(rawPoster) || LOCAL_DEFAULT_POSTER;
+  const initialPosterSrc = optimizePosterUrl(resolveImageUrl(rawPoster) || LOCAL_DEFAULT_POSTER);
   const [imgSrc, setImgSrc] = useState<string>(initialPosterSrc);
   const [isImageLoaded, setIsImageLoaded] = useState<boolean>(false);
 
@@ -58,6 +69,28 @@ export const CountryMovieCard: React.FC<CountryMovieCardProps> = ({ movie, onPla
   const titleOrigin = cleanMovieTitle((movie.originName || movie.origin_name || movie.original_title || titleVi) as string);
   const slug = (movie.slug || movie._id || movie.id || '') as string;
   const yearText = formatYear(movie.year as string | number);
+
+  const isFavorite = useFavoritesStore((s) => Boolean(slug) && s.favoriteSlugs.includes(slug));
+  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
+
+  const handleToggleFavorite = (e: MouseEvent<HTMLButtonElement>): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!slug) return;
+    void toggleFavorite({
+      _id: String(movie._id || movie.id || ''),
+      id: String(movie.id || movie._id || ''),
+      slug,
+      name: titleVi,
+      title: titleVi,
+      originName: titleOrigin,
+      poster_url: initialPosterSrc,
+      posterUrl: initialPosterSrc,
+      year: typeof movie.year === 'string' || typeof movie.year === 'number' ? movie.year : undefined,
+      quality: movie.quality ? String(movie.quality) : 'HD',
+      type: movie.type === 'series' ? 'series' : 'movie'
+    });
+  };
 
   // Quality badge & classification
   const rawQuality = (movie.quality || 'HD') as string;
@@ -186,23 +219,22 @@ export const CountryMovieCard: React.FC<CountryMovieCardProps> = ({ movie, onPla
       aria-label={`Xem phim ${titleVi}`}
     >
       <div className={styles.posterWrapper}>
-        <picture>
-          <img
-            src={imgSrc}
-            alt={titleVi}
-            className={`${styles.posterImg} ${isImageLoaded ? styles.posterImgLoaded : ''}`}
-            loading="lazy"
-            decoding="async"
-            sizes="(max-width: 576px) 50vw, (max-width: 992px) 33vw, 15vw"
-            onLoad={() => setIsImageLoaded(true)}
-            onError={() => {
-              if (imgSrc !== LOCAL_DEFAULT_POSTER) {
-                setImgSrc(LOCAL_DEFAULT_POSTER);
-              }
-              setIsImageLoaded(true);
-            }}
-          />
-        </picture>
+        <Image
+          src={imgSrc}
+          alt={titleVi}
+          fill
+          sizes="(max-width: 575px) 48vw, (max-width: 991px) 31vw, (max-width: 1199px) 23vw, 15vw"
+          priority={priority}
+          loading={priority ? undefined : 'lazy'}
+          className={`${styles.posterImg} ${isImageLoaded ? styles.posterImgLoaded : ''}`}
+          onLoad={() => setIsImageLoaded(true)}
+          onError={() => {
+            if (imgSrc !== LOCAL_DEFAULT_POSTER) {
+              setImgSrc(LOCAL_DEFAULT_POSTER);
+            }
+            setIsImageLoaded(true);
+          }}
+        />
 
         {/* Ambient Top & Bottom Depth Vignettes */}
         <div className={styles.topFade} aria-hidden="true" />
@@ -218,20 +250,36 @@ export const CountryMovieCard: React.FC<CountryMovieCardProps> = ({ movie, onPla
           </span>
         </div>
 
-        {/* Bookmark Watch-Later Button */}
-        <button
-          type="button"
-          className={`${styles.bookmarkBtn} ${isBookmarked ? styles.bookmarkBtnActive : ''}`}
-          onClick={handleToggleBookmark}
-          aria-label={isBookmarked ? 'Bỏ lưu khỏi danh sách xem sau' : 'Lưu vào danh sách xem sau'}
-          title={isBookmarked ? 'Đã lưu xem sau' : 'Lưu xem sau'}
-        >
-          {isBookmarked ? (
-            <FaBookmark aria-hidden="true" style={{ fontSize: '0.85rem' }} />
-          ) : (
-            <FaRegBookmark aria-hidden="true" style={{ fontSize: '0.85rem' }} />
-          )}
-        </button>
+        {/* Animated Hover Action Buttons: Favorite (Heart) & Watch Later (Bookmark) */}
+        <div className={styles.cardActionStack}>
+          <button
+            type="button"
+            className={`${styles.cardActionBtn} ${isFavorite ? styles.cardActionBtnFavActive : ''}`}
+            onClick={handleToggleFavorite}
+            aria-label={isFavorite ? 'Bỏ yêu thích' : 'Yêu thích phim'}
+            title={isFavorite ? 'Đã yêu thích' : 'Yêu thích'}
+          >
+            {isFavorite ? (
+              <FaHeart aria-hidden="true" style={{ fontSize: '0.82rem' }} />
+            ) : (
+              <FaRegHeart aria-hidden="true" style={{ fontSize: '0.82rem' }} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`${styles.cardActionBtn} ${isBookmarked ? styles.cardActionBtnActive : ''}`}
+            onClick={handleToggleBookmark}
+            aria-label={isBookmarked ? 'Bỏ lưu khỏi danh sách xem sau' : 'Lưu vào danh sách xem sau'}
+            title={isBookmarked ? 'Đã lưu xem sau' : 'Lưu xem sau'}
+          >
+            {isBookmarked ? (
+              <FaBookmark aria-hidden="true" style={{ fontSize: '0.82rem' }} />
+            ) : (
+              <FaRegBookmark aria-hidden="true" style={{ fontSize: '0.82rem' }} />
+            )}
+          </button>
+        </div>
 
         {/* Thin Watch Progress Bar */}
         {progressPercent !== null && (
@@ -288,4 +336,5 @@ export const CountryMovieCard: React.FC<CountryMovieCardProps> = ({ movie, onPla
   );
 };
 
+export const CountryMovieCard = memo(CountryMovieCardComponent);
 export default CountryMovieCard;

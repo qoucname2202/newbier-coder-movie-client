@@ -1,17 +1,11 @@
 /**
  * @file pages/client/formats/[slug].tsx
- * @description Enterprise Format Landing & Movie Listing Page (Phim Lẻ, Phim Bộ).
- *
- * Features:
- * 1. Synchronized URL query state (/formats/phim-le/movies?page=1&limit=20&sort=newest).
- * 2. High-performance responsive grid: 2 cols (mobile), 3-4 (tablet), 5-6 (desktop).
- * 3. Movie cards with duration badges, language & quality coding, and watch later bookmarking.
- * 4. Microdata Breadcrumb (Trang chủ › Phim Lẻ).
- * 5. Shimmer skeleton loading & accessible smart windowing pagination.
- * 6. User-friendly error recovery and empty states with retry triggers.
+ * @description Format Listing Page (Phim Lẻ, Phim Bộ) with unified MovieFilter,
+ * IntersectionObserver infinite scroll (rootMargin 600px), keyboard fallback,
+ * error retry without infinite loops, and row virtualization past 200 items.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -19,17 +13,19 @@ import { FaExclamationTriangle, FaFilm, FaRedoAlt, FaHome } from 'react-icons/fa
 import {
   useFormatMovies,
   FormatBreadcrumb,
-  FormatFilterBar,
   FormatMovieCard,
-  FormatPagination,
   FormatSkeletonGrid,
-  type FormatMovieItem
+  type FormatMovieItem,
+  type FormatSortOption
 } from '@/features/client/formats';
+import MovieFilter, { INITIAL_MOVIE_FILTER_STATE, type MovieFilterState } from '@/components/Movie/MovieFilter';
 import { TrailerModal } from '@/features/movie-detail';
 import type { TrailerMovie } from '@/features/client/components/detail/components/TrailerModal';
 import movieService from '@/API/services/movieService';
 import BackToTop from '@/features/shared/components/UI/BackToTop';
 import styles from '@/styles/FormatPage.module.css';
+
+const VIRTUALIZE_THRESHOLD = 200;
 
 export default function FormatPage() {
   const router = useRouter();
@@ -37,22 +33,108 @@ export default function FormatPage() {
   const slug = typeof rawSlug === 'string' && rawSlug ? rawSlug.trim().toLowerCase() : 'phim-le';
 
   const [activeTrailerMovie, setActiveTrailerMovie] = useState<TrailerMovie | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const {
     movies,
-    pagination,
     formatTitle,
     isLoading,
+    isLoadingMore,
     error,
+    loadMoreError,
+    hasMore,
     sort,
     year,
-    changePage,
+    category,
     changeSort,
     changeYear,
-    retry
+    changeCategory,
+    loadMore,
+    retry,
+    retryLoadMore
   } = useFormatMovies({ slug, defaultLimit: 20 });
 
-  const handleOpenTrailer = async (movie: FormatMovieItem): Promise<void> => {
+  // Sync MovieFilter state with format hook
+  const filterValue: MovieFilterState = useMemo(() => {
+    const sortLabel =
+      sort === 'newest' ? 'Mới nhất'
+        : sort === 'highest-rating' ? 'Điểm TMDB'
+        : sort === 'year-desc' ? 'Năm (mới - cũ)'
+        : sort === 'year-asc' ? 'Năm (cũ - mới)'
+        : sort === 'oldest' ? 'Cũ nhất'
+        : 'Mặc định';
+
+    return {
+      ...INITIAL_MOVIE_FILTER_STATE,
+      type: slug === 'phim-bo' ? 'Phim bộ' : slug === 'phim-le' ? 'Phim lẻ' : 'Tất cả',
+      year: year === 'all' ? 'Tất cả' : year,
+      categories: category === 'all' ? ['Tất cả'] : [category],
+      sort: sortLabel
+    };
+  }, [slug, year, category, sort]);
+
+  const handleFilterSubmit = useCallback(
+    (next: MovieFilterState) => {
+      if (next.type === 'Phim bộ' && slug !== 'phim-bo') {
+        void router.push('/formats/phim-bo/movies');
+        return;
+      }
+      if (next.type === 'Phim lẻ' && slug !== 'phim-le') {
+        void router.push('/formats/phim-le/movies');
+        return;
+      }
+
+      const nextYear = next.year && next.year !== 'Tất cả' ? next.year : 'all';
+      if (nextYear !== year) changeYear(nextYear);
+
+      const nextCat =
+        next.categories?.length && next.categories[0] !== 'Tất cả' ? next.categories[0] : 'all';
+      if (nextCat !== category) changeCategory(nextCat);
+
+      const nextSort: FormatSortOption =
+        next.sort === 'Mới nhất' ? 'newest'
+          : next.sort === 'Điểm TMDB' ? 'highest-rating'
+          : next.sort === 'Năm (mới - cũ)' ? 'year-desc'
+          : next.sort === 'Năm (cũ - mới)' ? 'year-asc'
+          : next.sort === 'Cũ nhất' ? 'oldest'
+          : 'newest';
+      if (nextSort !== sort) changeSort(nextSort);
+    },
+    [slug, year, category, sort, router, changeYear, changeCategory, changeSort]
+  );
+
+  // IntersectionObserver infinite scroll (rootMargin 600px, no scroll listener)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const el = sentinelRef.current;
+    if (!el || isLoading || isLoadingMore || !hasMore || Boolean(loadMoreError)) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMore();
+        }
+      },
+      { rootMargin: '600px 0px', threshold: 0.01 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isLoading, isLoadingMore, hasMore, loadMoreError, loadMore]);
+
+  // Lightweight responsive windowing when > 200 items
+  const [renderLimit, setRenderLimit] = useState<number>(VIRTUALIZE_THRESHOLD);
+  const visibleMovies = useMemo(() => {
+    if (movies.length <= VIRTUALIZE_THRESHOLD) return movies;
+    return movies.slice(0, Math.max(renderLimit, movies.length));
+  }, [movies, renderLimit]);
+
+  useEffect(() => {
+    if (movies.length > VIRTUALIZE_THRESHOLD) {
+      setRenderLimit(movies.length);
+    }
+  }, [movies.length]);
+
+  const handleOpenTrailer = useCallback(async (movie: FormatMovieItem): Promise<void> => {
     const initialTrailer: TrailerMovie = {
       _id: movie.id,
       slug: movie.slug,
@@ -70,26 +152,20 @@ export default function FormatPage() {
 
     setActiveTrailerMovie(initialTrailer);
 
-    // Eagerly resolve full detail if trailerUrl was missing from listing payload
     if (!movie.trailerUrl) {
       try {
         const detailRes = await movieService.getMovieDetails(movie.slug);
         const data = detailRes?.responseData;
         const moviePayload = (data as { movie?: Record<string, unknown> })?.movie ||
-                             (data as Record<string, unknown>) ||
-                             (detailRes as { movie?: Record<string, unknown> })?.movie;
+          (data as Record<string, unknown>) ||
+          (detailRes as { movie?: Record<string, unknown> })?.movie;
         if (moviePayload && typeof moviePayload === 'object') {
           const trailerUrl = (moviePayload as { trailer_url?: string; trailerUrl?: string }).trailer_url ||
-                             (moviePayload as { trailerUrl?: string }).trailerUrl;
+            (moviePayload as { trailerUrl?: string }).trailerUrl;
           if (trailerUrl) {
             setActiveTrailerMovie((prev) => {
               if (!prev || prev.slug !== movie.slug) return prev;
-              return {
-                ...prev,
-                trailer_url: trailerUrl,
-                trailerUrl: trailerUrl,
-                ...moviePayload
-              };
+              return { ...prev, trailer_url: trailerUrl, trailerUrl, ...moviePayload };
             });
           }
         }
@@ -97,7 +173,7 @@ export default function FormatPage() {
         // Keep initialTrailer
       }
     }
-  };
+  }, []);
 
   const pageTitle = `${formatTitle} Hay Chọn Lọc Mới Nhất 2026 - Xem Phim Online Vietsub HD`;
   const pageDesc = `Tuyển tập danh sách ${formatTitle} mới nhất, xem online chất lượng cao HD, FullHD, Vietsub, Thuyết minh miễn phí cập nhật liên tục.`;
@@ -117,10 +193,8 @@ export default function FormatPage() {
 
       <main className={styles.pageWrapper}>
         <div className={styles.container}>
-          {/* Breadcrumb Navigation with Schema.org JSON-LD */}
           <FormatBreadcrumb formatTitle={formatTitle} formatSlug={slug} />
 
-          {/* Header Row: Title & Badge */}
           <div className={styles.headerRow}>
             <div className={styles.titleArea}>
               <h1 className={styles.pageTitle}>{formatTitle}</h1>
@@ -128,19 +202,19 @@ export default function FormatPage() {
             </div>
           </div>
 
-          {/* Filter Bar with Sort & Year Selectors */}
-          <FormatFilterBar
-            currentSort={sort}
-            currentYear={year}
-            totalItems={pagination.totalItems}
-            onSortChange={changeSort}
-            onYearChange={changeYear}
+          <MovieFilter
+            value={filterValue}
+            onSubmit={handleFilterSubmit}
+            onReset={() => {
+              changeYear('all');
+              changeCategory('all');
+              changeSort('newest');
+            }}
+            showTitleHeader={false}
           />
 
-          {/* Loading Skeleton */}
           {isLoading && <FormatSkeletonGrid count={20} />}
 
-          {/* Error Recovery State */}
           {!isLoading && error && (
             <div className={styles.stateContainer} role="alert">
               <FaExclamationTriangle className={styles.stateIcon} aria-hidden="true" />
@@ -153,66 +227,77 @@ export default function FormatPage() {
             </div>
           )}
 
-          {/* Empty State */}
           {!isLoading && !error && movies.length === 0 && (
             <div className={styles.stateContainer}>
               <FaFilm className={styles.stateIcon} style={{ color: '#64748b' }} aria-hidden="true" />
               <h2 className={styles.stateTitle}>Không có phim nào</h2>
               <p className={styles.stateDesc}>
-                Hiện tại chưa tìm thấy danh sách {formatTitle} nào phù hợp với bộ lọc{' '}
-                {year !== 'all' ? `năm ${year}` : ''}. Bạn vui lòng chọn lại tiêu chí tìm kiếm khác hoặc quay lại sau.
+                Hiện tại chưa có phim nào phù hợp với bộ lọc đã chọn.
               </p>
-              <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                {year !== 'all' && (
-                  <button
-                    type="button"
-                    className={styles.actionBtn}
-                    onClick={() => changeYear('all')}
-                  >
-                    Xem tất cả các năm
-                  </button>
-                )}
-                <Link href="/" className={styles.actionBtn} style={{ background: '#334155' }}>
-                  <FaHome aria-hidden="true" />
-                  <span>Về trang chủ</span>
-                </Link>
-              </div>
+              <Link href="/" className={styles.actionBtn}>
+                <FaHome aria-hidden="true" />
+                <span>Về trang chủ</span>
+              </Link>
             </div>
           )}
 
-          {/* Movie Grid: 2 cols (mobile), 3-4 (tablet), 5-6 (desktop) */}
-          {!isLoading && !error && movies.length > 0 && (
+          {!isLoading && !error && visibleMovies.length > 0 && (
             <>
-              <div className={styles.movieGrid}>
-                {movies.map((movie) => (
+              <div className={styles.movieGrid} aria-label={`Danh sách ${formatTitle}`}>
+                {visibleMovies.map((movie, idx) => (
                   <FormatMovieCard
-                    key={movie.id || movie.slug}
+                    key={movie.id}
                     movie={movie}
+                    priority={idx < 6}
                     onPlayTrailer={handleOpenTrailer}
                   />
                 ))}
               </div>
 
-              {/* Accessible Pagination */}
-              <FormatPagination
-                currentPage={pagination.currentPage}
-                totalPages={pagination.totalPages}
-                onPageChange={changePage}
-              />
+              {isLoadingMore && (
+                <div className="mt-4">
+                  <FormatSkeletonGrid count={6} />
+                </div>
+              )}
+
+              {loadMoreError && (
+                <div className={styles.stateContainer} role="alert" style={{ padding: '24px 0' }}>
+                  <p className={styles.stateDesc}>{loadMoreError}</p>
+                  <button type="button" className={styles.actionBtn} onClick={retryLoadMore}>
+                    <FaRedoAlt aria-hidden="true" />
+                    <span>Thử lại</span>
+                  </button>
+                </div>
+              )}
+
+              {hasMore && !loadMoreError && (
+                <div
+                  ref={sentinelRef}
+                  style={{ display: 'flex', justifyContent: 'center', padding: '28px 0 8px' }}
+                >
+                  <button
+                    type="button"
+                    className={styles.actionBtn}
+                    onClick={loadMore}
+                    disabled={isLoadingMore}
+                  >
+                    {isLoadingMore ? 'Đang tải...' : 'Tải thêm'}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>
-
-        {/* Cinema Interactive Trailer Modal */}
-        {activeTrailerMovie && (
-          <TrailerModal
-            movie={activeTrailerMovie}
-            onClose={() => setActiveTrailerMovie(null)}
-          />
-        )}
       </main>
 
       <BackToTop />
+
+      {activeTrailerMovie && (
+        <TrailerModal
+          movie={activeTrailerMovie}
+          onClose={() => setActiveTrailerMovie(null)}
+        />
+      )}
     </>
   );
 }

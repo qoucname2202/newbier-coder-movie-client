@@ -36,6 +36,7 @@ export const HOME_I18N = {
     top10Title: 'Phim Được Xem Nhiều Nhất',
     top10Badge: 'TOP 10',
     top10SeriesTitle: 'Top 10 phim bộ hôm nay',
+    popularSeriesTitle: 'Phim và Series Ăn Khách Nhất',
     countryTitle: 'Phim Hàn Quốc & Trung Quốc Đặc Sắc',
     koreanRailTitle: 'Phim Hàn Quốc Mới',
     koreanRailBadge: 'K-DRAMA',
@@ -63,6 +64,7 @@ export const HOME_I18N = {
     top10Title: 'Most Viewed Movies',
     top10Badge: 'TOP 10',
     top10SeriesTitle: 'Top 10 Trending TV Series Today',
+    popularSeriesTitle: 'Most Popular Movies & Series',
     countryTitle: 'K-Drama & C-Drama Highlights',
     koreanRailTitle: 'Trending Korean Drama',
     koreanRailBadge: 'K-DRAMA',
@@ -410,6 +412,19 @@ export const HOME_SECTIONS: Record<string, HomeSection> = {
     ], mock)
   }),
 
+  popular_series: defineSection({
+    id: 'popular_series',
+    title: t('popularSeriesTitle'),
+    viewAllHref: '/browse/series',
+    minHeight: 300,
+    limit: 14,
+    loadAfterScroll: false,
+    load: (mock = []) => fetchFirstAvailable([
+      () => movieService.getSeriesMovies(20),
+      () => movieService.getTopRatedMovies()
+    ], mock)
+  }),
+
   country: defineSection({
     id: 'country',
     minHeight: 320,
@@ -553,6 +568,7 @@ export const HOME_SECTION_ORDER: readonly string[] = [
   'cinema_showcase',
   'top10',
   'top10_series',
+  'popular_series',
   'country',
   'big_slide',
   'anime_coverflow',

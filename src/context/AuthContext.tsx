@@ -22,7 +22,9 @@ import {
   ensureSessionReady,
   getMemoryAccessToken,
   getMemoryUser,
-  setMemoryUser,} from '@/utils/accessTokenStore';
+  setMemoryUser,
+  wasSessionRestoreUnauthorized,
+} from '@/utils/accessTokenStore';
 import {
   handleSessionHardFailure,
   hasActiveSessionMarker,
@@ -366,7 +368,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           // Do NOT revive a stale ghost user from storage without a valid access token!
           if (!cancelled) setUser(null);
 
-          if (hasActiveSessionMarker()) {
+          if (hasActiveSessionMarker() || wasSessionRestoreUnauthorized()) {
             handleSessionHardFailure(true);
             return;
           }
