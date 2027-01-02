@@ -33,12 +33,12 @@ import { useFavoritesStore } from '@/stores/useFavoritesStore';
 import watchlistService from '@/API/services/watchlistService';
 import type { Top10SeriesMovie } from './Top10SeriesRankingSection';
 
-/** The preferred width of the popup on desktop (balanced cinema card). */
-const PREVIEW_WIDTH = 430;
+/** The exact width of the popup on desktop. */
+const PREVIEW_WIDTH = 388;
 /** The cap of the popup on desktop. */
-const MAX_PREVIEW_WIDTH = 450;
-/** The width of the popup, as a share of the poster width. */
-const PREVIEW_WIDTH_RATIO = 1.62;
+const MAX_PREVIEW_WIDTH = 388;
+/** Fallback height of the popup on desktop. */
+const PREVIEW_HEIGHT = 422;
 /** The upward offset of the popup from the top edge of the poster. */
 const ANCHOR_OFFSET = 24;
 /** The margin kept between the popup and the viewport edges. */
@@ -143,14 +143,8 @@ const MovieHoverPreview: React.FC<MovieHoverPreviewProps> = ({
     // two coordinate systems match.
     const rect = anchorEl.getBoundingClientRect();
 
-    // The popup is 1.8-1.9x the poster width, capped at 540px on desktop and
-    // clamped to the viewport so it can never overflow on a small screen.
-    const width = Math.min(
-      Math.max(PREVIEW_WIDTH, rect.width * PREVIEW_WIDTH_RATIO),
-      MAX_PREVIEW_WIDTH,
-      vw - VIEWPORT_MARGIN * 2
-    );
-    const height = boxRef.current?.offsetHeight ?? 430;
+    const width = Math.min(PREVIEW_WIDTH, MAX_PREVIEW_WIDTH, vw - VIEWPORT_MARGIN * 2);
+    const height = boxRef.current?.offsetHeight ?? PREVIEW_HEIGHT;
 
     const left = Math.min(
       Math.max(VIEWPORT_MARGIN, rect.left + (rect.width - width) / 2),
@@ -389,9 +383,9 @@ const MovieHoverPreview: React.FC<MovieHoverPreviewProps> = ({
           {movie.ageRating && <span className={styles.previewBadgeAge}>{movie.ageRating}</span>}
           {movie.quality && <span className={styles.previewBadgeQuality}>{movie.quality}</span>}
           {typeof movie.tmdbRating === 'number' && (
-            <span className={styles.previewBadgeTmdb}>TMDB {movie.tmdbRating.toFixed(1)}</span>
+            <span className={styles.previewBadgeTmdb}>TMDB: {movie.tmdbRating.toFixed(1)}</span>
           )}
-          <span className={styles.previewEpisodeStatus}>{movie.episode}</span>
+          <span className={styles.previewEpisodeStatus}>{movie.episode || 'Trọn bộ'}</span>
         </div>
 
         {/* Subtle divider between the metadata and the genres. */}

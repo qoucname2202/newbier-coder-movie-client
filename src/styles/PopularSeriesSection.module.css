@@ -1,0 +1,438 @@
+/**
+ * @file PopularSeriesSection.module.css
+ * @description Scoped styles for the "Phim và Series Ăn Khách Nhất" stacked
+ * 3-poster carousel section placed below Top 10 phim bộ hôm nay.
+ */
+
+.section {
+  position: relative;
+  width: 100%;
+  padding: 20px 0 28px;
+  min-width: 0;
+}
+
+.inner {
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 0 20px;
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   HEADER
+   ========================================================================== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 12px;
+  min-width: 0;
+}
+
+.titleLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffffff;
+  text-decoration: none;
+  min-width: 0;
+  flex: 1;
+  transition: color 0.2s ease;
+}
+
+.titleLink:hover {
+  color: #ef4444;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: clamp(1.2rem, 2.2vw, 1.7rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.titleChevron {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #9ca3af;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.titleLink:hover .titleChevron {
+  color: #ef4444;
+  transform: translateX(3px);
+}
+
+.viewAllLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0.34rem 0.78rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.viewAllLink:hover {
+  color: #ffffff;
+  background: rgba(229, 9, 20, 0.16);
+  border-color: rgba(229, 9, 20, 0.5);
+}
+
+.viewAllChevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.viewAllLink:hover .viewAllChevron {
+  transform: translateX(2px);
+}
+
+/* ==========================================================================
+   CAROUSEL VIEWPORT & TRACK
+   ========================================================================== */
+.carouselWrap {
+  position: relative;
+  min-width: 0;
+}
+
+.track {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  overflow-x: auto;
+  overflow-y: visible;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+  padding: 12px 4px 10px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.track.dragging {
+  cursor: grabbing;
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+}
+
+/* ==========================================================================
+   SERIES STACK CARD
+   ========================================================================== */
+.slide {
+  position: relative;
+  flex: 0 0 auto;
+  width: calc((100% - 3 * 16px) / 4);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.slide:hover {
+  z-index: 40;
+}
+
+.cardLinkOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: 12px;
+}
+
+.posterStack {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 156px;
+  padding: 10px 6px 8px;
+}
+
+.posterSlot {
+  position: relative;
+  flex-shrink: 0;
+  aspect-ratio: 2 / 3;
+  pointer-events: auto;
+  text-decoration: none;
+  transition: z-index 0.05s ease;
+}
+
+.posterSlot:hover {
+  z-index: 50 !important;
+}
+
+.posterPrimary {
+  width: 47%;
+  z-index: 30;
+}
+
+.posterSecondary {
+  width: 42%;
+  margin-left: -17%;
+  z-index: 20;
+}
+
+.posterTertiary {
+  width: 38%;
+  margin-left: -15%;
+  z-index: 10;
+}
+
+.posterFrame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #151821;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.24s ease,
+    box-shadow 0.24s ease,
+    border-color 0.24s ease;
+}
+
+.posterPrimary .posterFrame {
+  filter: brightness(1);
+  box-shadow: 8px 4px 20px rgba(0, 0, 0, 0.75);
+}
+
+.posterSecondary .posterFrame {
+  filter: brightness(0.9);
+  box-shadow: 6px 4px 16px rgba(0, 0, 0, 0.68);
+}
+
+.posterTertiary .posterFrame {
+  filter: brightness(0.8);
+  box-shadow: 5px 4px 14px rgba(0, 0, 0, 0.62);
+}
+
+@media (hover: hover) {
+  .posterSlot:hover .posterFrame {
+    transform: translateY(-8px) scale(1.07);
+    filter: brightness(1);
+    border-color: rgba(229, 9, 20, 0.6);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.88), 0 0 14px rgba(229, 9, 20, 0.22);
+  }
+}
+
+.posterImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.yearTag {
+  pointer-events: none;
+  position: absolute;
+  bottom: 6px;
+  left: 7px;
+  z-index: 10;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.75);
+}
+
+/* ==========================================================================
+   CARD TEXT META
+   ========================================================================== */
+.meta {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  margin-top: 10px;
+  padding: 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.cardTitle {
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.slide:hover .cardTitle {
+  color: #ef4444;
+}
+
+.cardSub {
+  margin: 2px 0 0;
+  width: 100%;
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   NAVIGATION BUTTONS
+   ========================================================================== */
+.navBtn {
+  position: absolute;
+  top: 44%;
+  transform: translateY(-50%);
+  z-index: 45;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(10, 13, 19, 0.75);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.navBtn:hover:not(:disabled) {
+  background: rgba(229, 9, 20, 0.85);
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #ffffff;
+  transform: translateY(-50%) scale(1.08);
+}
+
+.navBtn:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.navBtnPrev {
+  left: -8px;
+}
+
+.navBtnNext {
+  right: -8px;
+}
+
+/* ==========================================================================
+   SKELETON
+   ========================================================================== */
+.skeletonStack {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #161922 30%, #202532 50%, #161922 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s linear infinite;
+}
+
+.skeletonTitle {
+  height: 14px;
+  width: 70%;
+  margin: 12px auto 0;
+  border-radius: 6px;
+  background: #1b1f2a;
+}
+
+.skeletonSub {
+  height: 11px;
+  width: 52%;
+  margin: 6px auto 0;
+  border-radius: 6px;
+  background: #161922;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ==========================================================================
+   RESPONSIVE
+   ========================================================================== */
+@media (max-width: 1199px) {
+  .slide {
+    width: calc((100% - 2 * 16px) / 3);
+  }
+}
+
+@media (max-width: 767px) {
+  .inner {
+    padding: 0 12px;
+  }
+
+  .slide {
+    width: calc((100% - 14px) / 1.85);
+  }
+
+  .posterStack {
+    min-height: 126px;
+  }
+
+  .cardTitle {
+    font-size: 14px;
+  }
+
+  .cardSub {
+    font-size: 11.5px;
+  }
+
+  .navBtn {
+    display: none;
+  }
+}

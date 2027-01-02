@@ -1,26 +1,28 @@
 /**
  * @file FormatMovieCard.tsx
- * @description Enterprise 2:3 cinema movie card tailored for feature movies (Phim Lẻ).
- *
- * Specific Feature Highlights:
- * 1. Duration badge replacing episode badges ("157 phút" / "2h37") with clock icon.
- * 2. Visual language badges (Vietsub, Thuyết minh, Lồng tiếng) with distinct color coding.
- * 3. Quality badges (HD, 4K vs Warning CAM/Trailer).
- * 4. 2-line title clamping with uniform vertical heights.
- * 5. Interactive "Watch Later" bookmark action on card.
- * 6. Thin watch progress bar for resumed movies ("Đã xem 40%").
- * 7. Next.js Link covering the entire card hit area with resilient image fallback.
+ * @description Memoized 2:3 cinema movie card with `next/image`, TMDB w342 sizing,
+ * compact card footer, and animated hover Heart + Bookmark action buttons.
  */
 
-import React, { useState, MouseEvent } from 'react';
+import React, { useState, MouseEvent, memo } from 'react';
 import Link from 'next/link';
-import { FaPlay, FaStar, FaBookmark, FaRegBookmark, FaExclamationCircle } from 'react-icons/fa';
+import Image from 'next/image';
+import {
+  FaPlay,
+  FaStar,
+  FaHeart,
+  FaRegHeart,
+  FaBookmark,
+  FaRegBookmark,
+  FaExclamationCircle
+} from 'react-icons/fa';
 import { resolveImageUrl } from '@/config/movieConfig';
 import { LOCAL_DEFAULT_POSTER } from '@/config/movieFallbackConfig';
 import { formatYear } from '@/utils/taxonomy';
 import { cleanMovieTitle } from '@/utils/movieNormalizer';
 import { getWatchProgress } from '@/utils/watchProgress';
 import watchLaterService from '@/API/services/watchLaterService';
+import { useFavoritesStore } from '@/stores/useFavoritesStore';
 import {
   getQualityTier,
   getLanguageType,
@@ -33,13 +35,28 @@ import styles from '@/styles/FormatPage.module.css';
 export interface FormatMovieCardProps {
   movie: FormatMovieItem;
   onPlayTrailer?: (movie: FormatMovieItem) => void;
+  priority?: boolean;
 }
 
 const LOCAL_WATCH_LATER_KEY = 'user_local_watch_later';
 
-export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayTrailer }) => {
+/** Ensures TMDB poster URLs use w342 instead of original for fast LCP/bandwidth. */
+const optimizePosterUrl = (url: string): string => {
+  if (!url) return LOCAL_DEFAULT_POSTER;
+  if (url.includes('image.tmdb.org/t/p/original/')) {
+    return url.replace('/t/p/original/', '/t/p/w342/');
+  }
+  return url;
+};
+
+const FormatMovieCardComponent: React.FC<FormatMovieCardProps> = ({
+  movie,
+  onPlayTrailer,
+  priority = false
+}) => {
   const rawPoster = (movie.posterUrl || movie.poster_url || movie.thumbUrl || movie.thumb_url || '') as string;
-  const initialPosterSrc = resolveImageUrl(rawPoster) || LOCAL_DEFAULT_POSTER;
+  const resolved = resolveImageUrl(rawPoster) || LOCAL_DEFAULT_POSTER;
+  const initialPosterSrc = optimizePosterUrl(resolved);
   const [imgSrc, setImgSrc] = useState<string>(initialPosterSrc);
   const [isImageLoaded, setIsImageLoaded] = useState<boolean>(false);
 
@@ -47,6 +64,9 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
   const titleOrigin = cleanMovieTitle(movie.originName || (movie.origin_name as string) || titleVi);
   const slug = movie.slug || (movie._id as string) || (movie.id as string) || '';
   const yearText = formatYear(movie.year as string | number);
+
+  const isFavorite = useFavoritesStore((s) => Boolean(slug) && s.favoriteSlugs.includes(slug));
+  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
 
   const handleTrailerClick = (e: MouseEvent<HTMLButtonElement>): void => {
     e.preventDefault();
@@ -56,40 +76,49 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
     }
   };
 
-  // 1. Episode badge (Primary for series / Phim Bộ)
+  const handleToggleFavorite = (e: MouseEvent<HTMLButtonElement>): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!slug) return;
+    void toggleFavorite({
+      _id: String(movie._id || movie.id || ''),
+      id: String(movie.id || movie._id || ''),
+      slug,
+      name: titleVi,
+      title: titleVi,
+      originName: titleOrigin,
+      poster_url: initialPosterSrc,
+      posterUrl: initialPosterSrc,
+      year: movie.year || undefined,
+      quality: movie.quality ? String(movie.quality) : 'HD',
+      type: movie.type === 'series' ? 'series' : 'movie'
+    });
+  };
+
   const rawEpisode = movie.episodeCurrent || movie.episode_current;
   const episodeBadgeText =
     rawEpisode &&
     typeof rawEpisode === 'string' &&
     rawEpisode.trim() &&
-    rawEpisode.trim() !== '...' &&
-    rawEpisode.trim() !== '..' &&
-    rawEpisode.trim() !== '.' &&
-    rawEpisode.toLowerCase() !== 'null'
+    !['...', '..', '.', 'null'].includes(rawEpisode.trim().toLowerCase())
       ? rawEpisode.trim()
       : null;
 
-  // 2. Quality tier & badge styling
   const qualityTier: QualityTier = getQualityTier(movie.quality);
   const rawQuality = movie.quality ? String(movie.quality).toUpperCase() : 'FHD';
-
-  // 3. Language badge
   const langLabel = movie.lang ? String(movie.lang) : 'Vietsub';
   const langType: LanguageType = getLanguageType(movie.lang);
 
-  // 4. Rating
   const rawRating = Number(
     movie.vote_average || movie.rating || (movie.tmdb as { vote_average?: number })?.vote_average || 0
   );
   const ratingText = rawRating > 0 ? rawRating.toFixed(1) : null;
 
-  // 5. Genre / Primary Category name for clean footer
   const defaultFormatName = episodeBadgeText ? 'Phim Bộ' : 'Phim Lẻ';
   const primaryGenre = Array.isArray(movie.category) && movie.category[0]?.name
     ? movie.category[0].name
     : (Array.isArray(movie.country) && movie.country[0]?.name ? movie.country[0].name : defaultFormatName);
 
-  // 5. Watch Later bookmark state
   const [isBookmarked, setIsBookmarked] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !slug) return false;
     try {
@@ -115,7 +144,6 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
     setIsBookmarked(nextState);
 
     try {
-      // Sync local storage
       const saved = localStorage.getItem(LOCAL_WATCH_LATER_KEY);
       let set: string[] = saved ? JSON.parse(saved) : [];
       if (!Array.isArray(set)) set = [];
@@ -127,7 +155,6 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
       }
       localStorage.setItem(LOCAL_WATCH_LATER_KEY, JSON.stringify(set));
 
-      // Attempt remote sync if authenticated
       if (nextState) {
         await watchLaterService.addToWatchLater({
           id: movie.id,
@@ -150,7 +177,6 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
     }
   };
 
-  // 6. Watch progress bar detection
   const [progressPercent] = useState<number | null>(() => {
     if (typeof window === 'undefined' || !slug) return null;
     try {
@@ -161,37 +187,24 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
     }
   });
 
-  // Quality badge CSS class selection
   const getQualityClass = (): string => {
     switch (qualityTier) {
-      case '4k':
-        return styles.badgeQuality4k;
-      case 'fhd':
-        return styles.badgeQualityFhd;
-      case 'hd':
-        return styles.badgeQualityHd;
-      case 'cam':
-        return styles.badgeQualityCam;
-      case 'trailer':
-        return styles.badgeQualityTrailer;
-      default:
-        return styles.badgeQualityStandard;
+      case '4k': return styles.badgeQuality4k;
+      case 'fhd': return styles.badgeQualityFhd;
+      case 'hd': return styles.badgeQualityHd;
+      case 'cam': return styles.badgeQualityCam;
+      case 'trailer': return styles.badgeQualityTrailer;
+      default: return styles.badgeQualityStandard;
     }
   };
 
-  // Language badge CSS class selection
   const getLanguageClass = (): string => {
     switch (langType) {
-      case 'vietsub':
-        return styles.badgeLangVietsub;
-      case 'thuyet-minh':
-        return styles.badgeLangThuyetMinh;
-      case 'long-tieng':
-        return styles.badgeLangLongTieng;
-      case 'raw':
-        return styles.badgeLangRaw;
-      default:
-        return styles.badgeLangVietsub;
+      case 'vietsub': return styles.badgeLangVietsub;
+      case 'thuyet-minh': return styles.badgeLangThuyetMinh;
+      case 'long-tieng': return styles.badgeLangLongTieng;
+      case 'raw': return styles.badgeLangRaw;
+      default: return styles.badgeLangVietsub;
     }
   };
 
@@ -202,26 +215,23 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
       aria-label={`Xem phim ${titleVi}`}
     >
       <div className={styles.posterWrapper}>
-        <picture>
-          <img
-            src={imgSrc}
-            alt={titleVi}
-            className={`${styles.posterImg} ${isImageLoaded ? styles.posterImgLoaded : ''}`}
-            loading="lazy"
-            decoding="async"
-            sizes="(max-width: 576px) 50vw, (max-width: 992px) 33vw, 18vw"
-            onLoad={() => setIsImageLoaded(true)}
-            onError={() => {
-              if (imgSrc !== LOCAL_DEFAULT_POSTER) {
-                setImgSrc(LOCAL_DEFAULT_POSTER);
-              }
-              setIsImageLoaded(true);
-            }}
-          />
-        </picture>
+        <Image
+          src={imgSrc}
+          alt={titleVi}
+          fill
+          sizes="(max-width: 575px) 48vw, (max-width: 991px) 31vw, (max-width: 1199px) 23vw, 15vw"
+          priority={priority}
+          loading={priority ? undefined : 'lazy'}
+          className={`${styles.posterImg} ${isImageLoaded ? styles.posterImgLoaded : ''}`}
+          onLoad={() => setIsImageLoaded(true)}
+          onError={() => {
+            if (imgSrc !== LOCAL_DEFAULT_POSTER) {
+              setImgSrc(LOCAL_DEFAULT_POSTER);
+            }
+            setIsImageLoaded(true);
+          }}
+        />
 
-        {/* Ambient Top and Bottom Depth Gradients */}
-        <div className={styles.topFade} aria-hidden="true" />
         <div className={styles.bottomFade} aria-hidden="true" />
 
         {/* Top-left Badges: Quality Tier & Language */}
@@ -239,20 +249,36 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
           )}
         </div>
 
-        {/* Bookmark (Watch Later) Button */}
-        <button
-          type="button"
-          className={`${styles.bookmarkBtn} ${isBookmarked ? styles.bookmarkBtnActive : ''}`}
-          onClick={handleToggleBookmark}
-          aria-label={isBookmarked ? 'Bỏ lưu khỏi danh sách xem sau' : 'Lưu vào danh sách xem sau'}
-          title={isBookmarked ? 'Đã lưu xem sau' : 'Lưu xem sau'}
-        >
-          {isBookmarked ? (
-            <FaBookmark aria-hidden="true" style={{ fontSize: '0.85rem' }} />
-          ) : (
-            <FaRegBookmark aria-hidden="true" style={{ fontSize: '0.85rem' }} />
-          )}
-        </button>
+        {/* Animated Hover Action Buttons: Favorite (Heart) & Watch Later (Bookmark) */}
+        <div className={styles.cardActionStack}>
+          <button
+            type="button"
+            className={`${styles.cardActionBtn} ${isFavorite ? styles.cardActionBtnFavActive : ''}`}
+            onClick={handleToggleFavorite}
+            aria-label={isFavorite ? 'Bỏ yêu thích' : 'Yêu thích phim'}
+            title={isFavorite ? 'Đã yêu thích' : 'Yêu thích'}
+          >
+            {isFavorite ? (
+              <FaHeart aria-hidden="true" style={{ fontSize: '0.82rem' }} />
+            ) : (
+              <FaRegHeart aria-hidden="true" style={{ fontSize: '0.82rem' }} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`${styles.cardActionBtn} ${isBookmarked ? styles.cardActionBtnActive : ''}`}
+            onClick={handleToggleBookmark}
+            aria-label={isBookmarked ? 'Bỏ lưu khỏi danh sách xem sau' : 'Lưu vào danh sách xem sau'}
+            title={isBookmarked ? 'Đã lưu xem sau' : 'Lưu xem sau'}
+          >
+            {isBookmarked ? (
+              <FaBookmark aria-hidden="true" style={{ fontSize: '0.82rem' }} />
+            ) : (
+              <FaRegBookmark aria-hidden="true" style={{ fontSize: '0.82rem' }} />
+            )}
+          </button>
+        </div>
 
         {/* Thin Watch Progress Bar */}
         {progressPercent !== null && (
@@ -265,7 +291,7 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
           </div>
         )}
 
-        {/* Cinema Play Icon on Hover (No extra text label) */}
+        {/* Centered Cinema Play Icon on Hover */}
         <div className={styles.playOverlay}>
           <button
             type="button"
@@ -280,7 +306,7 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
         </div>
       </div>
 
-      {/* Card Content Body */}
+      {/* Compact Card Content Body */}
       <div className={styles.cardBody}>
         <h3 className={styles.movieTitle} title={titleVi}>
           {titleVi}
@@ -307,3 +333,6 @@ export const FormatMovieCard: React.FC<FormatMovieCardProps> = ({ movie, onPlayT
     </Link>
   );
 };
+
+export const FormatMovieCard = memo(FormatMovieCardComponent);
+export default FormatMovieCard;

@@ -12,6 +12,7 @@ import {
   TopRecommendedSection,
   TrendingTop10Section,
   Top10SeriesRankingSection,
+  PopularSeriesSection,
   UpcomingMoviesSection,
   CountryMoviesSection,
   LatestMoviesGridSection,
@@ -321,6 +322,9 @@ export default function Home({ initialSnapshot }: HomeProps): ReactElement {
         break;
       case 'top10_series':
         content = <Top10SeriesRankingSection title={config.title} load={config.load} />;
+        break;
+      case 'popular_series':
+        content = <PopularSeriesSection title={config.title} viewAllHref={config.viewAllHref} load={config.load} />;
         break;
       case 'country':
         content = <CountryMoviesSection cardSize={config.cardSize} rails={config.rails} onPlayTrailer={handlePlayTrailer} />;

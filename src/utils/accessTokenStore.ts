@@ -41,6 +41,14 @@ let memoryUser: Record<string, unknown> | null = null;
 let memoryRememberMe = false;
 
 /**
+ * `true` when `/api/auth/session-state` explicitly rejected the session (401/403)
+ * or returned an already-expired access token.
+ */
+let sessionRestoreUnauthorized = false;
+
+export const wasSessionRestoreUnauthorized = (): boolean => sessionRestoreUnauthorized;
+
+/**
  * The promise of the session restore. It is created once, so every caller
  * waits for the SAME request.
  */
@@ -108,6 +116,19 @@ export const clearMemorySession = (): void => {
   memoryRememberMe = false;
 };
 
+const isJwtExpired = (token: string): boolean => {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64)) as { exp?: number };
+    if (typeof payload.exp !== 'number') return false;
+    return payload.exp <= Math.floor(Date.now() / 1000);
+  } catch {
+    return true;
+  }
+};
+
 /**
  * Reads a cookie of the document.
  *
@@ -168,6 +189,7 @@ export const ensureCsrfToken = async (): Promise<string> => {
  * @returns Nothing. The result is stored in the module.
  */
 const restoreSession = async (): Promise<void> => {
+  sessionRestoreUnauthorized = false;
   try {
     const response = await fetch('/api/auth/session-state', {
       method: 'GET',
@@ -176,6 +198,9 @@ const restoreSession = async (): Promise<void> => {
     });
 
     if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        sessionRestoreUnauthorized = true;
+      }
       clearMemorySession();
       return;
     }
@@ -186,7 +211,10 @@ const restoreSession = async (): Promise<void> => {
       rememberMe?: boolean;
     } | null;
 
-    if (!data?.token) {
+    if (!data?.token || isJwtExpired(data.token)) {
+      if (data?.token) {
+        sessionRestoreUnauthorized = true;
+      }
       clearMemorySession();
       return;
     }
@@ -195,9 +223,6 @@ const restoreSession = async (): Promise<void> => {
     memoryUser = data.user ?? null;
     memoryRememberMe = data.rememberMe === true;
   } catch {
-    // The server is unreachable: the session stays empty. The next call
-    // of the Axios interceptor will answer 401 and the user will be sent
-    // to the login page.
     clearMemorySession();
   }
 };
@@ -230,4 +255,5 @@ export const ensureSessionReady = (): Promise<void> => {
  */
 export const resetSessionRestore = (): void => {
   sessionRestorePromise = null;
+  sessionRestoreUnauthorized = false;
 };

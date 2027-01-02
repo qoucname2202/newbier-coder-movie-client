@@ -13,6 +13,7 @@ export {
   TopRecommendedSection,
   TrendingTop10Section,
   Top10SeriesRankingSection,
+  PopularSeriesSection,
   UpcomingMoviesSection,
   CountryMoviesSection,
   LatestMoviesGridSection,

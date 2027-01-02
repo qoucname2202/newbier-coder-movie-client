@@ -85,6 +85,96 @@ const applyRouteMap = (path: string, routeMap: Record<string, string>): string =
   return `${replacement}${path.slice(bestKey.length)}`;
 };
 
+/** Fields stripped from public movie list items so stream URLs and internal DB metadata are never exposed in list responses. */
+const STRIPPED_LIST_MOVIE_FIELDS = new Set([
+  'episodes',
+  'video_url',
+  'videoUrl',
+  'link_m3u8',
+  'link_embed',
+  'streamUrl',
+  'sourceUrl',
+  'createdBy',
+  'updatedBy',
+  'deletedBy',
+  '__v',
+  'isDeleted',
+  'internalNotes',
+  'crawlSource',
+  'crawlUrl',
+  'password',
+  'salt',
+  'refreshToken',
+  'accessToken',
+]);
+
+/** Checks whether the proxied path is a public/client movie list endpoint (excluding admin and single-movie detail). */
+const isMovieListEndpoint = (path: string): boolean => {
+  if (path.startsWith('/admin')) return false;
+  return (
+    path === '/movies' ||
+    path === '/movies/latest' ||
+    path === '/movies/trending' ||
+    path === '/movies/top-rated' ||
+    path === '/movies/trending-radar' ||
+    path === '/movies/rankings-grid' ||
+    path === '/movies/search' ||
+    path.startsWith('/movies/related/') ||
+    /^\/(categories|countries|formats|years)\/[^/]+\/movies$/.test(path)
+  );
+};
+
+/** Strips internal/sensitive fields from a single movie object in a list response. */
+const sanitizeMovieListItem = (item: unknown): unknown => {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(item as Record<string, unknown>)) {
+    if (!STRIPPED_LIST_MOVIE_FIELDS.has(k)) {
+      clean[k] = v;
+    }
+  }
+  return clean;
+};
+
+/** Sanitizes a movie list JSON payload by removing trace IDs and sensitive per-movie fields. */
+const sanitizeMovieListPayload = (rawBuffer: Buffer): Buffer | null => {
+  try {
+    const parsed = JSON.parse(rawBuffer.toString('utf8')) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return null;
+
+    delete parsed.requestTrace;
+
+    const sanitizeArray = (arr: unknown): unknown =>
+      Array.isArray(arr) ? arr.map(sanitizeMovieListItem) : arr;
+
+    if (Array.isArray(parsed.responseData)) {
+      parsed.responseData = sanitizeArray(parsed.responseData);
+    } else if (parsed.responseData && typeof parsed.responseData === 'object') {
+      const rd = parsed.responseData as Record<string, unknown>;
+      if (Array.isArray(rd.data)) rd.data = sanitizeArray(rd.data);
+      if (Array.isArray(rd.items)) rd.items = sanitizeArray(rd.items);
+      if (Array.isArray(rd.movies)) rd.movies = sanitizeArray(rd.movies);
+    }
+
+    if (Array.isArray(parsed.data)) {
+      parsed.data = sanitizeArray(parsed.data);
+    } else if (parsed.data && typeof parsed.data === 'object') {
+      const d = parsed.data as Record<string, unknown>;
+      if (Array.isArray(d.data)) d.data = sanitizeArray(d.data);
+      if (Array.isArray(d.items)) d.items = sanitizeArray(d.items);
+      if (Array.isArray(d.movies)) d.movies = sanitizeArray(d.movies);
+    }
+
+    if (Array.isArray(parsed.movies)) parsed.movies = sanitizeArray(parsed.movies);
+    if (Array.isArray(parsed.items)) parsed.items = sanitizeArray(parsed.items);
+    if (Array.isArray(parsed.hits)) parsed.hits = sanitizeArray(parsed.hits);
+
+    return Buffer.from(JSON.stringify(parsed), 'utf8');
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Relays the request to the backend and streams the answer back.
  *
@@ -182,6 +272,16 @@ const proxy = async (req: NextApiRequest, res: NextApiResponse): Promise<void> =
     }
 
     res.status(finalStatus);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    if (
+      path.startsWith('/auth') ||
+      path.startsWith('/me') ||
+      path.startsWith('/users') ||
+      path.startsWith('/admin')
+    ) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    }
 
     const upstreamType = upstream.headers.get('content-type');
     if (upstreamType) res.setHeader('content-type', upstreamType);
@@ -191,12 +291,24 @@ const proxy = async (req: NextApiRequest, res: NextApiResponse): Promise<void> =
     const setCookies = upstream.headers.getSetCookie?.() ?? [];
     if (setCookies.length) res.setHeader('set-cookie', setCookies);
 
+    if (
+      finalStatus >= 200 &&
+      finalStatus < 300 &&
+      upstreamType?.includes('application/json') &&
+      isMovieListEndpoint(path)
+    ) {
+      const sanitized = sanitizeMovieListPayload(buffer);
+      if (sanitized) {
+        res.send(sanitized);
+        return;
+      }
+    }
+
     res.send(buffer);
-  } catch (error) {
+  } catch {
     res.status(502).json({
       success: false,
       message: 'Upstream request failed.',
-      detail: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 };

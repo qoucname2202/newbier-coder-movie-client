@@ -42,6 +42,10 @@ const allowedImageHosts = [
   { protocol: "https" as const, hostname: "images.unsplash.com" },
   // Posters returned by the crawl source (the backend proxies the absolute URL).
   { protocol: "https" as const, hostname: "img.nguonc.com" },
+  { protocol: "https" as const, hostname: "phimimg.com" },
+  { protocol: "https" as const, hostname: "img.phimapi.com" },
+  { protocol: "https" as const, hostname: "phimapi.com" },
+  { protocol: "https" as const, hostname: "node-img-akm-cache.onflixcdn.com" },
   // YouTube trailer thumbnails.
   { protocol: "https" as const, hostname: "img.youtube.com" },
   { protocol: "https" as const, hostname: "i.ytimg.com" },
@@ -58,6 +62,8 @@ const allowedImageHosts = [
  * the user-facing URL never changes, the underlying page file does.
  */
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  productionBrowserSourceMaps: false,
   images: {
     remotePatterns: allowedImageHosts.map(({ protocol, hostname }) => ({
       protocol,

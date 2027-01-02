@@ -532,6 +532,72 @@
   box-shadow: 0 0 12px rgba(250, 204, 21, 0.3);
 }
 
+/* Animated Hover Action Stack: Heart + Bookmark */
+.cardActionStack {
+  position: absolute;
+  bottom: 10px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 4;
+}
+
+.cardActionBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(8px) scale(0.85);
+  transition:
+    opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.cardActionBtn:nth-child(2) {
+  transition-delay: 40ms;
+}
+
+.movieCard:hover .cardActionBtn,
+.movieCard:focus-within .cardActionBtn,
+.cardActionBtnActive,
+.cardActionBtnFavActive {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.cardActionBtn:hover {
+  background: #e50914;
+  color: #ffffff;
+  border-color: #e50914;
+  transform: scale(1.1);
+}
+
+.cardActionBtnFavActive {
+  background: rgba(229, 9, 20, 0.9);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.cardActionBtnActive {
+  background: rgba(229, 9, 20, 0.9);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
 /* Bookmark Watch-Later Button */
 .bookmarkBtn {
   position: absolute;
@@ -700,9 +766,9 @@
   }
 }
 
-/* Card Body */
+/* Compact Card Body */
 .cardBody {
-  padding: 12px 14px 14px;
+  padding: 9px 11px 10px;
   display: flex;
   flex-direction: column;
   flex-grow: 1;
@@ -712,16 +778,14 @@
 }
 
 .movieTitle {
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: #f8fafc;
-  margin: 0 0 4px 0;
-  line-height: 1.38;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  margin: 0 0 2px 0;
+  line-height: 1.3;
+  white-space: nowrap;
   overflow: hidden;
-  min-height: 2.5rem;
+  text-overflow: ellipsis;
   transition: color 0.22s ease;
   letter-spacing: -0.01em;
 }
@@ -731,9 +795,9 @@
 }
 
 .movieSubTitle {
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   color: #64748b;
-  margin: 0 0 8px 0;
+  margin: 0 0 6px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -770,9 +834,9 @@
   align-items: center;
   justify-content: space-between;
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: #94a3b8;
 }
 
