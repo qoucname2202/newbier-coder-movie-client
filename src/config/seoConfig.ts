@@ -12,7 +12,7 @@ export const SEO_CONFIG = {
     'Website xem phim online chuẩn HD miễn phí, cập nhật nhanh nhất các bộ phim bom tấn, phim chiếu rạp, phim bộ Hàn Quốc, Trung Quốc, Âu Mỹ chất lượng cao.',
   defaultKeywords:
     'xem phim online, phim moi, phim le, phim bo, phim chieu rap, anime, vietsub, thuyet minh',
-  defaultImage: '/img/phimlogo-removebg-preview.png',
+  defaultImage: '/img/logo/xom-phim.png',
   locale: 'vi_VN',
   twitterCard: 'summary_large_image',
 

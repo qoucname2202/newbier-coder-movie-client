@@ -313,7 +313,7 @@ function MyApp({ Component, pageProps: { session, ...pageProps } }: AppPageProps
                 <title>MovieStreaming</title>
                 <meta name="description" content="Xem phim trực tuyến miễn phí HD" />
                 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-                <link rel="icon" href="/img/icons.png" />
+                <link rel="icon" href="/img/icons-primary.png" />
               </Head>
               <GlobalRouteProgressBar />
               <NetworkStatusBar />
